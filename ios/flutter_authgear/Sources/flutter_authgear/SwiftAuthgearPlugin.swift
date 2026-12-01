@@ -43,6 +43,7 @@ public class SwiftAuthgearPlugin: NSObject, FlutterPlugin, ASWebAuthenticationPr
       let navigationBarButtonTintColor = UIColor(argb: arguments["navigationBarButtonTintColor"] as? String)
       let isInspectable = arguments["iosIsInspectable"] as? Bool
       let wechatRedirectURIString = arguments["iosWechatRedirectURI"] as? String
+      let bridgeAllowedOrigins = (arguments["bridgeAllowedOrigins"] as? [String] ?? []).compactMap { URL(string: $0) }
       self.openAuthorizeURLWithWebView(
         methodChannelName: methodChannelName,
         url: url,
@@ -52,6 +53,7 @@ public class SwiftAuthgearPlugin: NSObject, FlutterPlugin, ASWebAuthenticationPr
         navigationBarButtonTintColor: navigationBarButtonTintColor,
         isInspectable: isInspectable,
         wechatRedirectURIString: wechatRedirectURIString,
+        bridgeAllowedOrigins: bridgeAllowedOrigins,
         result: result
       )
     case "getDeviceInfo":
@@ -198,9 +200,15 @@ public class SwiftAuthgearPlugin: NSObject, FlutterPlugin, ASWebAuthenticationPr
     navigationBarButtonTintColor: UIColor?,
     isInspectable: Bool?,
     wechatRedirectURIString: String?,
+    bridgeAllowedOrigins: [URL],
     result: @escaping FlutterResult
   ) {
-      let controller = AGWKWebViewController(url: url, redirectURI: redirectURI, isInspectable: isInspectable ?? false) { resultURL, error in
+      let controller = AGWKWebViewController(
+        url: url,
+        redirectURI: redirectURI,
+        isInspectable: isInspectable ?? false,
+        bridgeAllowedOrigins: bridgeAllowedOrigins
+      ) { resultURL, error in
           if let error = error {
               let nsError = error as NSError
               if nsError.domain == AGWKWebViewControllerErrorDomain && nsError.code == AGWKWebViewControllerErrorCodeCanceledLogin {

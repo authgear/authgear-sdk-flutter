@@ -147,9 +147,11 @@ class AuthgearPlugin: FlutterPlugin, ActivityAware, MethodCallHandler, PluginReg
         val actionBarBackgroundColor = this.readColorInt(call, "actionBarBackgroundColor")
         val actionBarButtonTintColor = this.readColorInt(call, "actionBarButtonTintColor")
         val wechatRedirectURIString = call.argument<String>("androidWechatRedirectURI")
+        val bridgeAllowedOrigins = call.argument<List<String>>("bridgeAllowedOrigins") ?: emptyList()
         val options = WebKitWebViewActivity.Options(url, redirectURI)
         options.actionBarBackgroundColor = actionBarBackgroundColor
         options.actionBarButtonTintColor = actionBarButtonTintColor
+        options.bridgeAllowedOrigins = bridgeAllowedOrigins.map { Uri.parse(it) }
         val handle = Handle(result)
         wechatRedirectURIString?.let {
           val wechatRedirectURI = Uri.parse(it)

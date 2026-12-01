@@ -32,6 +32,7 @@ Future<String> openAuthorizeURLWithWebView({
   String? actionBarBackgroundColor,
   String? actionBarButtonTintColor,
   String? androidWechatRedirectURI,
+  List<String> bridgeAllowedOrigins = const [],
 }) async {
   try {
     return await _channel.invokeMethod("openAuthorizeURLWithWebView", {
@@ -46,6 +47,7 @@ Future<String> openAuthorizeURLWithWebView({
       "actionBarButtonTintColor": actionBarButtonTintColor,
       "iosWechatRedirectURI": iosWechatRedirectURI,
       "androidWechatRedirectURI": androidWechatRedirectURI,
+      "bridgeAllowedOrigins": bridgeAllowedOrigins,
     });
   } on PlatformException catch (e) {
     throw wrapException(e);

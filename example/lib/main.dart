@@ -1011,6 +1011,10 @@ class _MyAppState extends State<MyApp> {
                   actionBarButtonTintColor: 0xff000000,
                 ),
                 sendWechatAuthRequest: _sendWechatAuthRequest,
+                // The Custom UI of the demo project, so that it can use the passkey on page load.
+                bridgeAllowedOrigins: [
+                  "https://ui.demo-app2app.qa.authgear-staging.com",
+                ],
               ),
             )
           : null,

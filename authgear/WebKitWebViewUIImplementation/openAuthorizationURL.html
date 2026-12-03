@@ -112,6 +112,7 @@ Future&lt;String&gt; openAuthorizationURL({
           options?.android?.actionBarButtonTintColor?.toRadixString(16),
       iosWechatRedirectURI: options?.ios?.wechatRedirectURI,
       androidWechatRedirectURI: options?.android?.wechatRedirectURI,
+      bridgeAllowedOrigins: options?.bridgeAllowedOrigins ?? const [],
     );
   } finally {
     &#47;&#47; Clean up the listener.

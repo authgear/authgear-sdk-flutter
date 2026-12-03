@@ -8,9 +8,9 @@
 - On Android, an invalid URL in `bridgeAllowedOrigins` is skipped. Before, it turned off the bridge for every origin.
 - On Android, when a navigation cancels a pending passkey request, the bridge replies with the error `cancelled`, as on iOS. Before, it did not reply.
 
-## 6.0.0
+## [6.0.0](https://github.com/authgear/authgear-sdk-flutter/compare/5.2.0...6.0.0) (2026-12-03)
 
-### Breaking changes
+### Breaking
 
 - iOS: The plugin is distributed as a Swift package only. The podspec is removed, so apps that build with CocoaPods can no longer use the plugin. Apps must build with Swift Package Manager, which Flutter enables by default since 3.44.0.
 - The minimum Flutter version is raised to 3.50.0 (from 3.0.0). Earlier versions fail to resolve the Swift package of the plugin when it is a git dependency or a path dependency ([flutter/flutter#186881](https://github.com/flutter/flutter/issues/186881)).
@@ -30,7 +30,7 @@
 - On Android, apps must compile with `compileSdk` 35 or higher, because `androidx.credentials:credentials` and `androidx.credentials:credentials-play-services-auth` 1.5.0 require it.
 - On Android, the activity of `WebKitWebViewUIImplementation` handles rotation and window resizing itself instead of being recreated, so the page is no longer reloaded and a pending passkey sheet stays usable.
 
-## 5.2.0
+## [5.2.0](https://github.com/authgear/authgear-sdk-flutter/compare/5.1.0...5.2.0) (2026-11-11)
 
 ### Added
 
@@ -41,7 +41,7 @@
 - `configure()` accepts optional `resource` and `scopes` as defaults. `resource` applies to `authenticate()`, `authenticateAnonymously()`, `promoteAnonymousUser()`, `authenticateBiometric()` and `makePreAuthenticatedURL()`. `scopes` applies to the first four. A value given to a method replaces the default; the scopes required by the SDK are always requested. `enableBiometric()` never sends them.
 - `authenticateAnonymously()` sends `scope` only when scopes are given by the call or by `configure()`, the same as the other Authgear SDKs. Otherwise it sends none, as before.
 
-## 5.1.0
+## [5.1.0](https://github.com/authgear/authgear-sdk-flutter/compare/5.0.0...5.1.0) (2026-09-03)
 
 ### Fixed
 
@@ -55,9 +55,9 @@
 
 - `SettingsPage.identity` is deprecated. Use `SettingsPage.settings` to list identities, and methods like `changeEmail`/`changePhone` to change them.
 
-## 5.0.0
+## [5.0.0](https://github.com/authgear/authgear-sdk-flutter/compare/4.0.0...5.0.0) (2026-07-28)
 
-### Breaking changes
+### Breaking
 
 - Upgraded Flutter tooling to 3.44.5 (from 3.32.8). Consuming apps should be on a compatible Flutter version.
 - Android: raised the Android Gradle Plugin to 9.0.1 (from 8.7.3), Kotlin to 2.3.20 (from 2.1.0), `compileSdk` to 36 (from 35), and the Java/Kotlin build target to 17 (from 11). Consuming apps must build with a JDK 17 toolchain and an AGP/Gradle version compatible with AGP 9.

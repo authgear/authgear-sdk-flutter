@@ -76,10 +76,18 @@ class WebKitWebViewUIImplementationOptions {
   final WebKitWebViewUIImplementationOptionsAndroid? android;
   final Future<void> Function(String)? sendWechatAuthRequest;
 
+  /// URLs whose origins may use `authgearBridge` besides the origin of the endpoint,
+  /// such as the URL of a Custom UI. Only the scheme, host and port of each URL are used.
+  /// A URL is ignored unless its scheme is `https`, or it is `http` with the host `localhost`.
+  ///
+  /// A listed page can show the passkey sheet in the app, so list only origins you control.
+  final List<String> bridgeAllowedOrigins;
+
   WebKitWebViewUIImplementationOptions({
     this.ios,
     this.android,
     this.sendWechatAuthRequest,
+    this.bridgeAllowedOrigins = const [],
   });
 }
 
@@ -126,6 +134,7 @@ class WebKitWebViewUIImplementation implements UIImplementation {
             options?.android?.actionBarButtonTintColor?.toRadixString(16),
         iosWechatRedirectURI: options?.ios?.wechatRedirectURI,
         androidWechatRedirectURI: options?.android?.wechatRedirectURI,
+        bridgeAllowedOrigins: options?.bridgeAllowedOrigins ?? const [],
       );
     } finally {
       // Clean up the listener.

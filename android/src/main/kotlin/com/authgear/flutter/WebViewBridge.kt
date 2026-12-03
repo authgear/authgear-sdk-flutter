@@ -336,11 +336,7 @@ internal fun allowedOriginRule(url: URI): String? {
 // Whether a URL of bridgeAllowedOrigins may be allowed:
 // https, or http with the host localhost, as browsers treat localhost as a secure context.
 internal fun isBridgeAllowedOrigin(url: String): Boolean {
-    val uri = try {
-        URI(url)
-    } catch (e: URISyntaxException) {
-        return false
-    }
+    val uri = parseOrigin(url) ?: return false
     val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
     val host = uri.host?.lowercase(Locale.ROOT) ?: return false
     return scheme == "https" || (scheme == "http" && host == "localhost")
@@ -354,15 +350,33 @@ internal fun sameOrigin(a: URI, b: URI): Boolean {
     return schemeA == schemeB && hostA == hostB && portOf(a, schemeA) == portOf(b, schemeB)
 }
 
-// False when either is null or not a valid URI.
+// False when the origin of either is not valid.
 internal fun isSameOrigin(a: String?, b: String?): Boolean {
-    if (a == null || b == null) {
-        return false
+    val originA = parseOrigin(a) ?: return false
+    val originB = parseOrigin(b) ?: return false
+    return sameOrigin(originA, originB)
+}
+
+// The scheme and authority of url, as a URI, or null when they are not valid.
+// Only they are parsed, because java.net.URI rejects characters that browsers leave
+// in the path, query and fragment, such as "|", "{", "}" and "^".
+internal fun parseOrigin(url: String?): URI? {
+    if (url == null) {
+        return null
     }
+    val separator = url.indexOf("://")
+    if (separator < 0) {
+        return null
+    }
+    val authorityStart = separator + 3
+    val end = listOf('/', '?', '#')
+        .map { url.indexOf(it, authorityStart) }
+        .filter { it >= 0 }
+        .minOrNull() ?: url.length
     return try {
-        sameOrigin(URI(a), URI(b))
+        URI(url.substring(0, end))
     } catch (e: URISyntaxException) {
-        false
+        null
     }
 }
 

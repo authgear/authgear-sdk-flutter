@@ -49,12 +49,13 @@ internal class WebViewBridge(private val activity: Activity) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             return
         }
-        val rules = try {
-            allowedOrigins.mapNotNull { allowedOriginRule(URI(it.toString())) }.toSet()
-        } catch (e: URISyntaxException) {
-            Log.w(LOGTAG, "authgearBridge is not installed: invalid URL", e)
-            return
-        }
+        val rules = allowedOrigins.mapNotNull {
+            val rule = parseOrigin(it.toString())?.let(::allowedOriginRule)
+            if (rule == null) {
+                Log.w(LOGTAG, "authgearBridge skips an invalid URL")
+            }
+            rule
+        }.toSet()
         if (rules.isEmpty()) {
             Log.w(LOGTAG, "authgearBridge is not installed: no allowed origin")
             return

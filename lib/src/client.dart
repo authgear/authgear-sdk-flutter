@@ -57,7 +57,8 @@ class OIDCAuthenticationRequest {
     this.resource,
   });
 
-  Map<String, String> toQueryParameters() {
+  /// [platform] overrides the x_platform detected from the running platform.
+  Map<String, String> toQueryParameters({String? platform}) {
     final q = {
       "response_type": responseType.value,
       "client_id": clientID,
@@ -69,11 +70,9 @@ class OIDCAuthenticationRequest {
       q["scope"] = scope.join(" ");
     }
 
-    if (Platform.isIOS) {
-      q["x_platform"] = "ios";
-    }
-    if (Platform.isAndroid) {
-      q["x_platform"] = "android";
+    final xPlatform = platform ?? _currentPlatform();
+    if (xPlatform != null) {
+      q["x_platform"] = xPlatform;
     }
 
     final codeChallenge = this.codeChallenge;
@@ -180,6 +179,23 @@ class OIDCAuthenticationRequest {
 
     return q;
   }
+
+  /// The authorization URL of this request at [authorizationEndpoint].
+  Uri toURL(String authorizationEndpoint, {String? platform}) {
+    return Uri.parse(
+      authorizationEndpoint,
+    ).replace(queryParameters: toQueryParameters(platform: platform));
+  }
+}
+
+String? _currentPlatform() {
+  if (Platform.isIOS) {
+    return "ios";
+  }
+  if (Platform.isAndroid) {
+    return "android";
+  }
+  return null;
 }
 
 class OIDCTokenRequest {

@@ -394,10 +394,7 @@ class Authgear implements AuthgearHttpClientDelegate {
     OIDCAuthenticationRequest oidcRequest,
   ) async {
     final config = await _apiClient.fetchOIDCConfiguration();
-    final authenticationURL = Uri.parse(
-      config.authorizationEndpoint,
-    ).replace(queryParameters: oidcRequest.toQueryParameters());
-    return authenticationURL;
+    return oidcRequest.toURL(config.authorizationEndpoint);
   }
 
   Future<InternalAuthenticateRequest> internalCreateAuthenticateRequest(
@@ -580,9 +577,7 @@ class Authgear implements AuthgearHttpClientDelegate {
       wechatRedirectURI: wechatRedirectURI,
     );
     final config = await _apiClient.fetchOIDCConfiguration();
-    return Uri.parse(
-      config.authorizationEndpoint,
-    ).replace(queryParameters: oidcRequest.toQueryParameters());
+    return oidcRequest.toURL(config.authorizationEndpoint);
   }
 
   Future<void> openURL({required String url, String? wechatRedirectURI}) async {
@@ -1118,9 +1113,7 @@ class Authgear implements AuthgearHttpClientDelegate {
       resource: resource ?? _defaultResource,
     );
     final config = await _apiClient.fetchOIDCConfiguration();
-    final authenticationURL = Uri.parse(
-      config.authorizationEndpoint,
-    ).replace(queryParameters: oidcRequest.toQueryParameters());
+    final authenticationURL = oidcRequest.toURL(config.authorizationEndpoint);
 
     final resultURL = await _uiImplementation.openAuthorizationURL(
       url: authenticationURL.toString(),

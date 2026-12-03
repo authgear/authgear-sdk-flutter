@@ -1,184 +1,92 @@
 # AGENTS.md
 
-This repository is the Authgear SDK for Flutter (pub package `flutter_authgear`): a Dart API in `lib/` backed by a Flutter plugin with native Android (Kotlin) and iOS (Swift) code. Use the repo docs and skills below as the source of truth for agentic work.
+This repository is the Authgear SDK for Flutter (pub package `flutter_authgear`): a Dart API backed by a Flutter plugin with native Android (Kotlin) and iOS (Swift) code. Use the repo docs and skills below as the source of truth for agentic work.
 
-## Repository layout
+## Repository structure
 
-```
-authgear-sdk-flutter/
-├── lib/
-│   ├── flutter_authgear.dart     # The only public entry point; its `export ... show` lists ARE the public API
-│   └── src/
-│       ├── container.dart        # `Authgear` class: configure, authenticate, refresh, biometric, sessions
-│       ├── client.dart           # HTTP calls to the Authgear server (OIDC token, userinfo, app session token)
-│       ├── native.dart           # Dart side of the "flutter_authgear" MethodChannel
-│       ├── exception.dart        # Exception types + `wrapException` (PlatformException code -> Dart exception)
-│       ├── ui_implementation.dart  # DeviceBrowserUIImplementation / WebKitWebViewUIImplementation
-│       ├── storage.dart          # TokenStorage (Persistent / Transient) and internal key naming
-│       ├── type.dart             # Public enums and option classes (biometric options, pages, UserInfo)
-│       ├── experimental.dart     # AuthgearExperimental
-│       └── dpop.dart, code_verifier.dart, id_token.dart, authenticator.dart, base64.dart
-├── android/                      # Android plugin (package com.authgear.flutter)
-│   ├── build.gradle              # compileSdk, minSdk, dependencies (versions aligned with the Android SDK)
-│   └── src/main/kotlin/com/authgear/flutter/
-│       ├── AuthgearPlugin.kt     # MethodChannel handler: storage, keystore keys, biometric, DPoP, browser
-│       ├── WebKitWebViewActivity.kt, WebViewBridge.kt   # WebView UI + window.authgearBridge (passkeys)
-│       └── OAuthCoordinatorActivity.kt, OAuthRedirectActivity.kt, StartActivityHandle.kt, JWK.kt
-├── ios/flutter_authgear/         # iOS plugin, Swift package only (no podspec)
-│   ├── Package.swift             # Declares iOS 13.0 minimum
-│   └── Sources/flutter_authgear/
-│       ├── SwiftAuthgearPlugin.swift   # MethodChannel handler: Keychain, keys, biometric, DPoP, ASWebAuthenticationSession
-│       ├── AGWKWebViewController.swift, AGWKWebViewBridge.swift  # WKWebView UI + authgearBridge (passkeys)
-│       └── AuthgearError.swift, Thumbprint.swift
-├── test/                         # Dart unit tests (container, client, exception, type, id_token, ...)
-├── example/                      # Example app; CI builds it for both platforms
-│   ├── lib/main.dart             # The whole example UI
-│   ├── test/widget_test.dart
-│   ├── android/, ios/            # Native shells (iOS uses SwiftPM, no CocoaPods)
-├── fastlane/Fastfile             # Builds/uploads the example app (CI deploy jobs)
-├── .github/workflows/ci.yaml     # The only CI workflow
-└── .claude/skills/               # Repo skills (see Skills)
-```
+- `lib/`: the Dart API and the Dart side of the method channel.
+- `android/`, `ios/`: the plugin's native code (Kotlin and Swift).
+- `test/`: Dart unit tests.
+- `example/`: the example app, with its own tests.
+- `fastlane/`, `.github/`: example-app builds and CI.
 
-**Key mappings:**
+## Where to look
 
-| What you want to change | Where to look |
-|---|---|
-| Public API (new method/option/exception) | `lib/src/*.dart`, then add it to the `show` list in `lib/flutter_authgear.dart` |
-| Auth flows, token refresh, session state | `lib/src/container.dart` |
-| HTTP requests to the server | `lib/src/client.dart` |
-| Anything that calls native code | `lib/src/native.dart` + `AuthgearPlugin.kt` + `SwiftAuthgearPlugin.swift` (all three) |
-| Error mapping from native to Dart | `lib/src/exception.dart` (`wrapException`), `Result.*` helpers at the end of `AuthgearPlugin.kt`, `FlutterError` extensions in `SwiftAuthgearPlugin.swift` |
-| WebView UI / AuthUI bridge (passkeys) | `lib/src/ui_implementation.dart`, `WebKitWebViewActivity.kt` + `WebViewBridge.kt`, `AGWKWebViewController.swift` + `AGWKWebViewBridge.swift` |
-| Android deps / SDK levels | `android/build.gradle` |
-| iOS deployment target / package | `ios/flutter_authgear/Package.swift` |
-| Example app | `example/lib/main.dart` |
+- [README.md](README.md): what the SDK is, and links to the API reference and the getting-started docs.
+- [DEVELOPER.md](DEVELOPER.md): how to release, known tooling issues, and how the iOS plugin is distributed and why that sets the minimum Flutter version.
+- [CHANGELOG.md](CHANGELOG.md): written with the `write-changelog` skill.
+- `Makefile`: every check, build and release command. Use its targets rather than retyping the `flutter`, `dart`, `gradlew` or `fastlane` commands behind them.
+- `.github/workflows/*`: what CI runs. It is the source of truth for the checks a change must pass; run what it runs for what you touched.
+- `.tool-versions`: the pinned toolchain. Use that Flutter version; CI pins the same one, and the two are kept in sync.
+- `pubspec.yaml`, the Android `build.gradle` and the iOS `Package.swift`: the supported Flutter, Dart, Android and iOS versions, and the native dependencies.
+- API reference: generated by dartdoc from `///` comments and published by CI.
 
-## Documentation map
+## Commands
 
-| Doc | Contents |
-|---|---|
-| [README.md](README.md) | What the SDK is, links to API reference and getting-started docs |
-| [DEVELOPER.md](DEVELOPER.md) | Release steps, dartdoc known issue, why the iOS plugin is SwiftPM-only and Flutter >= 3.50.0 |
-| [CHANGELOG.md](CHANGELOG.md) | User-facing changes per version, with an `## Unreleased` section — **written with the `write-changelog` skill** |
-| API reference | Generated by dartdoc from `///` comments, published to https://authgear.github.io/authgear-sdk-flutter/ by CI on `main` |
-
-## Common commands
-
-Toolchain versions are pinned in `.tool-versions` (flutter 3.50.1, nodejs, ruby); CI uses the same Flutter version and says to keep them in sync. `flake.nix` provides node and ruby only; install Flutter manually (see its comments). Ruby/Bundler is only for fastlane builds.
-
-| Command | What it does |
-|---|---|
-| `make sdk-flutter-pub-get` | `flutter pub get` for the plugin. **Run this before format** (CI comment: format results are unpredictable otherwise). |
-| `make sdk-flutter-test` | `flutter test` — Dart unit tests in `test/` |
-| `make sdk-flutter-analyze` | `flutter analyze --no-fatal-infos` (lints from `analysis_options.yaml` = `flutter_lints`) |
-| `make sdk-dart-format` | `dart format --set-exit-if-changed lib` (check only; run `dart format lib` to fix) |
-| `make example-flutter-pub-get` / `-test` / `-analyze` / `example-dart-format` | Same four, in `example/` |
-| `make example-ios-config-only` | `flutter build ios --config-only --release` (generates the Xcode/SwiftPM config) |
-| `make example-build-unsigned-ios-app` | Unsigned iOS release build via fastlane (`bundle exec`, needs Xcode) |
-| `make example-build-unsigned-android-aab` | `./gradlew :app:bundleDebug` in `example/android` — compiles the Android plugin Kotlin |
-| `cd example && flutter run` | Run the example app on a device/simulator |
-
-Note: with Flutter 3.50.1, `flutter pub get` may rewrite `analysis_options.yaml` / `example/analysis_options.yaml` (adds an `analyzer.exclude` block) and refresh `example/pubspec.lock`. Revert those unless the change is about them.
-
-**What CI runs** (`.github/workflows/ci.yaml`, on every push and PR):
-
-- `test-ios` (macOS, Xcode 26.1.1): example pub-get, test, analyze, format, `example-ios-config-only`, `example-build-unsigned-ios-app`.
-- `test-android` (macOS): example pub-get, test, analyze, format, `example-build-unsigned-android-aab`.
-- `deploy-docs`: plugin `sdk-flutter-pub-get`, `-test`, `-analyze`, `sdk-dart-format`, then dartdoc (published only on `main` of the upstream repo).
-- `deploy-ios` / `deploy-android`: signed builds and TestFlight / Play uploads of the example, only on `main` of the upstream repo.
-
-There is no Kotlin/Swift lint or native unit test; the native code is checked only by compiling the example app.
+- Run `pub get` before `dart format`: `make sdk-flutter-pub-get` for the plugin, `make example-flutter-pub-get` for the example. CI does the same, because format results are unpredictable otherwise.
+- `flutter pub get` can rewrite tracked files (such as `analysis_options.yaml` or `example/pubspec.lock`). Revert those changes unless the change is about them.
+- Plugin checks: `make sdk-flutter-pub-get sdk-flutter-test sdk-flutter-analyze sdk-dart-format`. `flutter test test/<file>_test.dart` runs one test file. The format target only checks; `dart format lib` fixes.
+- Example app checks: `make example-flutter-pub-get example-flutter-test example-flutter-analyze example-dart-format`.
+- Android native code: `make example-build-unsigned-android-aab` builds the example app, which compiles the plugin's Kotlin.
+- iOS native code: `make example-ios-config-only example-build-unsigned-ios-app` builds the example app without signing (needs macOS, Xcode and `bundle install` for fastlane).
+- `cd example && flutter run` runs the example app on a device or simulator.
+- Make targets that sign or upload the example app need secrets; they cannot run locally or from a fork.
 
 ## Working rules
 
 - Preserve user changes. Do not revert unrelated edits.
 - Keep changes small and targeted.
-- Prefer existing local patterns over inventing new ones (e.g. a new native call follows the shape of the existing functions in `native.dart`: `invokeMethod` inside `try`, `on PlatformException catch (e) { throw wrapException(e); }`).
-- Keep comments short. Explain *why*, not *what*, and match the comment density of the surrounding file. Long rationale belongs in the commit message, which this repo uses heavily (see Git workflow). Exception: a `NOTE(...)` block that guards a non-obvious constraint, like `NOTE(backup)` in `AuthgearPlugin.kt`, is the pattern for "read this before you upgrade X".
+- Prefer existing local patterns over inventing new ones. For example, a new native call follows the shape of the existing ones on the Dart side: `invokeMethod` inside `try`, with a `PlatformException` turned into an SDK exception by the shared mapping.
+- Keep comments short. Explain *why*, not *what*, and match the comment density of the surrounding file. Rationale longer than the code belongs in the commit message or PR description. Exception: a `NOTE(<topic>)` block that guards a non-obvious constraint ("read this before you upgrade X") is the pattern for that; read any such note before changing what it guards.
 - Reuse skills for repeatable workflows.
-- If you change code, run the narrowest check first (`flutter test test/<file>_test.dart`, `flutter analyze`), then the CI commands for what you touched (see Verification).
+- If you change code, run the narrowest check first (one test file, `flutter analyze`), then the CI checks for what you touched (see Verification).
 - Never silently drop an error, in Dart, Kotlin or Swift. Pick one on purpose:
-  - **Fail:** rethrow / `result.error(...)`. Every native code path must call `result` exactly once; a path that returns without it hangs the Dart `Future` forever.
-  - **Carry on:** log and continue, as `AuthgearPlugin.kt` does with `Log.w(LOGTAG, "try to recover from backup problem ...", e)`.
-  - **Expected error:** match that one error and let the rest through, as `refreshAccessToken` in `container.dart` does: it returns only for `OAuthException` with `invalid_grant` / `invalid_dpop_proof` and `rethrow`s everything else. A bare `catch (e) {}` is none of these.
-- Never hard-code a literal that already exists as a constant or helper. The PlatformException codes Dart matches on (`_kLAErrorUserCancel`, `_ERROR_CANCELED`, `"CANCEL"`, ...) live in `exception.dart`; the Android ones come from `Result.*` helpers in `AuthgearPlugin.kt`. Reuse them instead of retyping strings.
-- Never log tokens, refresh tokens, device secrets, ID tokens, authorization codes, or signed JWTs, on any of the three sides. The existing `Log.w` calls log only the failing operation.
+  - **Fail:** rethrow, or `result.error(...)` on the native side. Every native code path must call `result` exactly once; a path that returns without it hangs the Dart `Future` forever.
+  - **Carry on:** log and continue, logging only the failing operation, for recoverable problems where the caller does not rely on the result.
+  - **Tolerate an expected error:** match that one error and let every other one through, as refreshing the access token does when it treats only `invalid_grant` / `invalid_dpop_proof` as the end of the session and rethrows everything else. A bare `catch (e) {}` is none of these.
+- Never hard-code a literal that already exists as a constant or helper: the `PlatformException` codes Dart matches on, the native error helpers that produce them, storage keys, bridge statuses. Grep for the literal before typing it.
+- Never log tokens, refresh tokens, device secrets, ID tokens, authorization codes, or signed JWTs, on any of the three sides.
 
-### SDK-specific rules
+### SDK rules
 
-- **The public API is a contract.** It is exactly what `lib/flutter_authgear.dart` exports. Adding an optional named parameter or a new class is additive. Removing or renaming anything, changing a type, making a parameter required, or changing a default is breaking: it goes under `### Breaking` in CHANGELOG and needs a major version bump. Deprecate with `@Deprecated` first where possible (as `SettingsPage.identity` was in 5.1.0). Public members need `///` docs; dartdoc publishes them.
-- **The MethodChannel contract changes on all three sides together.** The channel is `"flutter_authgear"`. Method names (`"signWithDPoPPrivateKey"`), argument keys (`"kid"`, `"payload"`, `"ios"`, `"android"`) and their types/nullability must match between `native.dart`, the `when (call.method)` in `AuthgearPlugin.kt`, and the `switch call.method` in `SwiftAuthgearPlugin.swift`. An error code a platform returns must be one `wrapException` maps, or the app gets a generic `AuthgearException`.
-- **Keep Android and iOS in parity.** A feature lands on both platforms in the same PR, with the same observable behavior and the same messages (the passkey bridge PR #123 added `WebViewBridge.kt` and `AGWKWebViewBridge.swift` with the same statuses, rpId check and one-reply-per-request rule). If a platform genuinely cannot support it, return a clear error/`unsupported` and say so in CHANGELOG.
-- **Mirror the sibling native SDKs** (`authgear-sdk-android`, `authgear-sdk-ios`, and for Dart logic, the JS SDK) where this plugin ports their behavior. Recent commits say what they mirror ("As in the iOS SDK, ...", "as WebKitWebViewUIImplementation of the Android SDK does", "Align anonymous login scopes with the other SDKs"), and Android dependency versions match the Android SDK (`android/build.gradle`). When you diverge, say why in the commit message.
-- **Minimum versions are part of the contract.** Flutter `>=3.50.0`, Dart `^3.0.0` (`pubspec.yaml`), Android `minSdk = 16` / `compileSdk = 36` (`android/build.gradle`; features needing API 23 check `Build.VERSION.SDK_INT` and return `DeviceAPILevelTooLow`), iOS 13.0 (`Package.swift`; newer APIs behind `#available`, e.g. the iOS 16+ passkey bridge). Raising one goes under `### Changed` in CHANGELOG when it is common practice, and under `### Breaking` otherwise; removing an install method (as the podspec was) is always `### Breaking` (see `write-changelog`).
-- **Secrets stay in platform secure storage.** Refresh tokens etc. go through `PersistentTokenStorage` → `storageSetItem` → `EncryptedSharedPreferences` (Android) / Keychain (iOS). Private keys for biometric, anonymous and DPoP live in Android Keystore / Keychain and never cross the channel; only signed JWTs come back. Read `NOTE(backup)` before touching `security-crypto` or `tink-android`.
-- **Keep the example app compiling and in step.** CI only builds the example; a new public option should usually be wired into `example/lib/main.dart` so it can be tried (as `resource`/`scopes` were in #117).
-- **CHANGELOG:** every user-visible change (API, behavior, platform requirement, new native dependency) gets an entry under `## Unreleased` in `CHANGELOG.md`, in the same PR, under `### Breaking` / `### Added` / `### Changed` / `### Deprecated` / `### Removed` / `### Fixed` / `### Security`. Describe what an app developer sees and must do; internal refactors, tooling and CI changes don't belong there. Use the `write-changelog` skill for when an entry is needed, what counts as breaking, and how to word it.
-
-## Automated checks
-
-A change is done only when the CI commands for what it touches pass locally:
-
-| Touched | Run (from repo root) |
-|---|---|
-| `lib/`, `test/`, `pubspec.yaml` | `make sdk-flutter-pub-get sdk-flutter-test sdk-flutter-analyze sdk-dart-format` |
-| `example/` or anything the example compiles | `make example-flutter-pub-get example-flutter-test example-flutter-analyze example-dart-format` |
-| `android/` | the example rows above, then `make example-build-unsigned-android-aab` |
-| `ios/` | the example rows above, then `make example-ios-config-only example-build-unsigned-ios-app` (macOS + Xcode) |
-
-`analyze` must report no warnings or errors (infos are allowed by `--no-fatal-infos`; there are existing infos, don't add new ones). If a build can't run locally (no Xcode, Android SDK, or Ruby bundle), say so instead of claiming it passed.
+- **The public API is a contract.** It is exactly what `lib/flutter_authgear.dart` exports; anything else is internal. Adding an optional named parameter or a new class is additive. Removing or renaming anything, changing a type, making a parameter required, or changing a default is breaking: it goes under `### Breaking` in CHANGELOG and needs a major version bump. Deprecate with `@Deprecated` first where possible. Public members need `///` docs; dartdoc publishes them.
+- **The method channel contract changes on all three sides together.** Method names, argument keys, their types and nullability, and error codes must match between the Dart side and both native handlers. An error code a platform returns must be one the Dart error mapping recognizes, or the app gets a generic `AuthgearException`.
+- **Keep Android and iOS in parity.** A feature lands on both platforms in the same PR, with the same observable behavior and the same messages. If a platform genuinely cannot support it, return a clear error and say so in CHANGELOG.
+- **Mirror the sibling native SDKs** (`authgear-sdk-android`, `authgear-sdk-ios`, and for Dart logic, the JS SDK) where this plugin ports their behavior, and say which one you mirror in the commit message ("As in the iOS SDK, ..."). Android dependency versions match the Android SDK's. When you diverge, say why in the commit message. For a cross-SDK feature or wire format (query parameters, bridge messages), match the server's spec (`docs/specs/` in authgear-server).
+- **Minimum versions are part of the contract.** The Flutter and Dart constraints in `pubspec.yaml`, the Android `minSdk`/`compileSdk`, and the iOS minimum in `Package.swift` are what apps must meet. Platform APIs newer than the minimum need a guard (`Build.VERSION.SDK_INT` on Android, `#available` on iOS) and a clear error when unavailable. Raising a minimum goes under `### Changed` in CHANGELOG when it is common practice, and under `### Breaking` otherwise; removing an install method is always `### Breaking` (see `write-changelog`).
+- **Secrets stay in platform secure storage.** Refresh tokens and other secrets go through the plugin's secure storage (EncryptedSharedPreferences on Android, Keychain on iOS), never plain preferences or files. Private keys for biometric, anonymous and DPoP flows live in Android Keystore / Keychain and never cross the method channel; only signed JWTs come back.
+- **Keep the example app compiling and in step.** CI builds the example for both platforms; a new public option should usually be wired into the example app so it can be tried.
+- **CHANGELOG.** Every user-visible change (API, behavior, platform requirement, new native dependency) gets an entry under `## Unreleased` in `CHANGELOG.md`, in the same PR. Describe what an app developer sees and must do; internal refactors, tooling and CI changes don't belong there. Use the `write-changelog` skill for when an entry is needed, what counts as breaking, and how to word it.
 
 ## Skills
 
-Use repo skills instead of one-off instructions when they fit:
-
-- `update-deps` — audit and update vulnerable Dart (`pubspec.yaml`, root and `example/`) and Ruby (`Gemfile.lock`) dependencies.
-- `write-changelog` — **use for every change an app can notice**, and when bumping the version (when an entry is needed, what counts as breaking, wording, format, stamping `## Unreleased`).
-- `review-pr` — **mandatory before marking any code change complete** (see Verification), also usable on demand for "review this PR/branch".
+- `update-deps` — audit and update vulnerable Dart and Ruby dependencies (user-invoked: `disable-model-invocation`).
+- `write-changelog` — **use for every change an app can notice**, and when bumping the version for a release.
+- `review-pr` — **mandatory before marking any code change complete** (see Verification below), also usable on demand for "review this PR/branch".
 
 ## Git workflow
 
-### Branching and remotes
+- Remotes in this workspace: `authgear` is upstream (`authgear/authgear-sdk-flutter`), `origin` is your fork. Branch off a freshly fetched `authgear/main` (`git fetch authgear && git switch -c <branch> authgear/main`); local `main` is often stale. Branch names are short and descriptive.
+- Commit subjects are **imperative, sentence case, no trailing period**, plain sentences without prefixes such as `feat:` or `chore:`, and say what changes for the user or the code, often naming the platform: `Refuse a passkey request whose rpId does not match the page on Android`. A version bump is exactly `Bump version to X.Y.Z`.
+- In the body, explain why and how it behaves, including which native SDK it mirrors, and add `ref DEV-XXXX` when the work has a Linear ticket.
+- Keep commits atomic: for a feature on both platforms, one commit per platform, then follow-ups, then the example app.
+- Push to `origin` and open the PR against `authgear/authgear-sdk-flutter:main`.
+- PRs are **merged with a merge commit**, not squashed, and the merge commit's subject is the PR title plus ` #N`. So keep every commit clean and self-describing, and write the PR title in the same style as a commit subject.
 
-- `authgear` is the upstream remote (`authgear/authgear-sdk-flutter`); `origin` is your personal fork.
-- Branch off a freshly fetched `authgear/main` (`git fetch authgear && git switch -c <branch> authgear/main`); local `main` is often stale.
-- Branch names are free-form, short and descriptive.
+## Release
 
-### Commit message style
-
-Subjects are **imperative, sentence case, no trailing period**, and say what changes for the user or the code, often naming the platform or class:
-
-| Situation | Example |
-|---|---|
-| Feature | `Get a passkey for AuthUI in the iOS WebKitWebViewUIImplementation` |
-| Fix | `Refuse a passkey request whose rpId does not match the page on Android` |
-| Platform/tooling | `Raise the minimum Flutter version to 3.50.0`, `Upgrade Flutter to 3.50.1` |
-| Docs | `Document resource and scopes in the changelog` |
-| Version bump | `Bump version to 5.2.0` (exact form, per DEVELOPER.md) |
-| Dependencies | `Update deps`, `Bump fastlane to 2.240.1 to fix rubyzip CVE-2026-85396` |
-
-No `feat:`/`chore:` prefixes in recent history (a few old external commits used `feat:`; don't copy them).
-
-### Commit body
-
-- Blank line after the subject, then plain prose explaining why and how it behaves, including which native SDK it mirrors ("As in the Android SDK, ...").
-- Add `ref DEV-XXXX` when the work is tracked in Linear.
-- Keep commits atomic: e.g. the passkey PR is one commit per platform, then follow-ups per platform, then the example app.
-
-### Pull requests
-
-- Push to your fork: `git push origin <branch>`; open the PR from `<your-github-username>:<branch>` against `authgear/authgear-sdk-flutter:main`.
-- PRs are **merged with a merge commit**, not squashed: the individual commits land on `main`, and the merge commit's subject is the PR title plus `#N` (`Ask for a passkey when AuthUI loads in WebKitWebViewUIImplementation #123`) with `ref DEV-XXXX` in its body. So every commit on the branch must be clean and self-describing.
-
-## Releases
-
-Follow [DEVELOPER.md](DEVELOPER.md) and the `write-changelog` skill: bump `version` in `pubspec.yaml` and rename `## Unreleased` in `CHANGELOG.md` in one commit `Bump version to X.Y.Z`; run `cd example && flutter pub get` and commit `example/pubspec.lock`; merge the PR (titled `Release X.Y.Z`); then `flutter pub publish`, and tag and push the tag to `authgear`. Do not publish or tag unless asked.
+Follow [DEVELOPER.md](DEVELOPER.md) and `write-changelog`. The version lives in `pubspec.yaml` and is bumped together with stamping `## Unreleased` in `CHANGELOG.md`. Releases are git tags in bare semver (no `v`), pushed to `authgear`; tag every release, or the next release's CHANGELOG compare link breaks. Do not publish or tag unless asked.
 
 ## Verification
 
-- If the change is user-visible, confirm `CHANGELOG.md` has an entry under `## Unreleased`, written per `write-changelog`, under `### Breaking` if it can break an app that works today.
-- If it touches the MethodChannel, confirm the method name, argument keys and error codes match in `native.dart`, `AuthgearPlugin.kt` and `SwiftAuthgearPlugin.swift`.
-- Dart changes: `flutter test` on the relevant test file, then the `lib/` row of Automated checks.
-- Native changes: build the example for that platform (Automated checks). Behavior that needs a device (biometrics, passkeys, browser redirect) can only be confirmed by running the example app; say whether you did.
-- **Before marking any code change complete, run the `review-pr` skill on the diff and resolve every Bugs/Security/Performance/Code quality finding it reports** (or, if a finding is a false positive, say why). `review-pr` also runs the CI-equivalent commands for every touched area — a change isn't complete until those pass, not just until the code "looks right."
+`.github/workflows/*` is the source of truth; run what it runs for what you touched (see Commands):
+
+- `lib/`, `test/`, `pubspec.yaml`: the plugin checks.
+- Anything the example app compiles (which includes the plugin): the example app checks.
+- Android native code or Android-facing Dart: also build the Android example app.
+- iOS native code or iOS-facing Dart: also build the iOS example app.
+- `analyze` must report no warnings or errors; infos are allowed, but don't add new ones.
+- Behavior that needs a device (biometrics, passkeys, browser redirect) can only be confirmed by running the example app; say whether you did. If a check can't run locally (no Xcode, Android SDK or Ruby bundle), say so instead of claiming it passed.
+- User-visible changes: `CHANGELOG.md` has an entry under `## Unreleased` written per `write-changelog`, under `### Breaking` if it can break an app that works today.
+- Method channel changes: the method name, argument keys and error codes match on the Dart side and both native sides.
+- **Before marking any code change complete, run the `review-pr` skill on the diff and resolve every Bugs/Security/Performance/Code quality finding it reports** (or say why a finding is a false positive). A change isn't complete until the checks pass, not just until the code "looks right."

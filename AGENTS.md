@@ -40,12 +40,23 @@ This repository is the Authgear SDK for Flutter (pub package `flutter_authgear`)
 - Keep comments short. Explain *why*, not *what*, and match the comment density of the surrounding file. Rationale longer than the code belongs in the commit message or PR description. Exception: a `NOTE(<topic>)` block that guards a non-obvious constraint ("read this before you upgrade X") is the pattern for that; read any such note before changing what it guards.
 - Reuse skills for repeatable workflows.
 - If you change code, run the narrowest check first (one test file, `flutter analyze`), then the CI checks for what you touched (see Verification).
+- Run the tests after every change to the SDK or its tests, starting with `flutter test test/<file>_test.dart` for the file you touched, then the plugin checks.
 - Never silently drop an error, in Dart, Kotlin or Swift. Pick one on purpose:
   - **Fail:** rethrow, or `result.error(...)` on the native side. Every native code path must call `result` exactly once; a path that returns without it hangs the Dart `Future` forever.
   - **Carry on:** log and continue, logging only the failing operation, for recoverable problems where the caller does not rely on the result.
   - **Tolerate an expected error:** match that one error and let every other one through, as refreshing the access token does when it treats only `invalid_grant` / `invalid_dpop_proof` as the end of the session and rethrows everything else. A bare `catch (e) {}` is none of these.
 - Never hard-code a literal that already exists as a constant or helper: the `PlatformException` codes Dart matches on, the native error helpers that produce them, storage keys, bridge statuses. Grep for the literal before typing it.
 - Never log tokens, refresh tokens, device secrets, ID tokens, authorization codes, or signed JWTs, on any of the three sides.
+
+### Unit tests for integration code
+
+Integration code is whatever builds or reads what crosses a boundary: the authorization URL, token and other request bodies sent to the server, responses and redirect URLs read back, bridge messages exchanged with AuthUI, and the method channel arguments and error codes exchanged with the native side. A mistake there compiles, passes review and only shows when the other side disagrees, so it gets a unit test.
+
+- **When you add or change an option, a parameter or a message, add or update a test that pins the exact wire format.** Set the option and assert the whole query, body or argument map the other side receives (`expect` on the map), not just that the new key is present, so an extra or dropped key fails too.
+- **Read it the way the other side reads it.** Decode with the server's rules (in a query, `+` is a space, then percent-decoding, as in Go's `url.ParseQuery`; write that decoder in the test rather than relying on `Uri.queryParameters`), and use values with `+`, `&`, `=`, `%`, `#`, spaces and non-ASCII where a value comes from the app or the user.
+- **Test the pure function, not the network.** Build the request in a pure internal function in `lib/src` (not exported from `lib/flutter_authgear.dart`) and test that. If the code you change mixes building a request with sending it, split out the building part first; don't add fakes for HTTP, storage or the method channel.
+- **Take the expected values from the spec.** Copy parameter names and values from the server spec (`docs/specs/` in authgear-server) into the test rather than from the SDK constant under test, so a typo in the SDK fails the test.
+- **A known bug stays visible.** If a test exposes a bug you are not fixing in the same change, keep the correct assertion wrapped as an expected failure (`expect(() => expect(actual, correct), throwsA(isA<TestFailure>()))`) with a `Known bug:` comment, and mention it in the PR. When the bug is fixed, the wrapper fails and must be removed.
 
 ### SDK rules
 
@@ -86,6 +97,7 @@ Follow [DEVELOPER.md](DEVELOPER.md) and `write-changelog`. The version lives in 
 - Android native code or Android-facing Dart: also build the Android example app.
 - iOS native code or iOS-facing Dart: also build the iOS example app.
 - `analyze` must report no warnings or errors; infos are allowed, but don't add new ones.
+- Integration code changes: a test in the same diff that fails without the change.
 - Behavior that needs a device (biometrics, passkeys, browser redirect) can only be confirmed by running the example app; say whether you did. If a check can't run locally (no Xcode, Android SDK or Ruby bundle), say so instead of claiming it passed.
 - User-visible changes: `CHANGELOG.md` has an entry under `## Unreleased` written per `write-changelog`, under `### Breaking` if it can break an app that works today.
 - Method channel changes: the method name, argument keys and error codes match on the Dart side and both native sides.

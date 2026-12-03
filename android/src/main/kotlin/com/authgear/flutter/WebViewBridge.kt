@@ -41,20 +41,24 @@ internal class WebViewBridge(private val activity: Activity) {
         private const val LOGTAG = "Authgear"
     }
 
-    // The pending credentials.get. Only one runs at a time.
-    // Cancelling it cancels the request of Credential Manager, and drops its reply.
-    private var pendingGet: CancellationSignal? = null
+    // A credentials.get waiting for Credential Manager. Only one runs at a time.
+    private class PendingGet(val id: String, val replyProxy: JavaScriptReplyProxy) {
+        val signal = CancellationSignal()
+    }
+
+    private var pendingGet: PendingGet? = null
 
     fun install(webView: WebView, allowedOrigins: List<Uri>) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             return
         }
-        val rules = try {
-            allowedOrigins.mapNotNull { allowedOriginRule(URI(it.toString())) }.toSet()
-        } catch (e: URISyntaxException) {
-            Log.w(LOGTAG, "authgearBridge is not installed: invalid URL", e)
-            return
-        }
+        val rules = allowedOrigins.mapNotNull {
+            val rule = parseOrigin(it.toString())?.let(::allowedOriginRule)
+            if (rule == null) {
+                Log.w(LOGTAG, "authgearBridge skips an invalid URL")
+            }
+            rule
+        }.toSet()
         if (rules.isEmpty()) {
             Log.w(LOGTAG, "authgearBridge is not installed: no allowed origin")
             return
@@ -78,10 +82,17 @@ internal class WebViewBridge(private val activity: Activity) {
         }
     }
 
-    // Cancels the pending requests without replying: the page that sent them is gone.
+    // Cancels the pending request and replies error "cancelled", as iOS does.
+    // Usually the page that sent it is gone, and the reply goes nowhere.
+    // Cancelling the signal also cancels the request of Credential Manager.
+    //
+    // onPageStarted calls this when a new page commits, which is before the new page's scripts
+    // run. So a request of the new page always comes after, and it is not cancelled.
     fun cancelPending() {
-        pendingGet?.cancel()
+        val pending = pendingGet ?: return
         pendingGet = null
+        pending.signal.cancel()
+        pending.replyProxy.postMessage(BridgeReply(pending.id, BridgeStatus.ERROR, "cancelled").encode())
     }
 
     private fun handle(
@@ -127,11 +138,11 @@ internal class WebViewBridge(private val activity: Activity) {
             return
         }
 
-        val signal = CancellationSignal()
-        pendingGet = signal
-        getPublicKeyCredential(id, publicKey, signal) { reply ->
-            // A cancelled request may still call back. Its page is gone, so the reply is dropped.
-            if (pendingGet !== signal) {
+        val pending = PendingGet(id, replyProxy)
+        pendingGet = pending
+        getPublicKeyCredential(id, publicKey, pending.signal) { reply ->
+            // A cancelled request may still call back, and cancelPending() has replied.
+            if (pendingGet !== pending) {
                 return@getPublicKeyCredential
             }
             pendingGet = null
@@ -336,11 +347,7 @@ internal fun allowedOriginRule(url: URI): String? {
 // Whether a URL of bridgeAllowedOrigins may be allowed:
 // https, or http with the host localhost, as browsers treat localhost as a secure context.
 internal fun isBridgeAllowedOrigin(url: String): Boolean {
-    val uri = try {
-        URI(url)
-    } catch (e: URISyntaxException) {
-        return false
-    }
+    val uri = parseOrigin(url) ?: return false
     val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
     val host = uri.host?.lowercase(Locale.ROOT) ?: return false
     return scheme == "https" || (scheme == "http" && host == "localhost")
@@ -354,15 +361,33 @@ internal fun sameOrigin(a: URI, b: URI): Boolean {
     return schemeA == schemeB && hostA == hostB && portOf(a, schemeA) == portOf(b, schemeB)
 }
 
-// False when either is null or not a valid URI.
+// False when the origin of either is not valid.
 internal fun isSameOrigin(a: String?, b: String?): Boolean {
-    if (a == null || b == null) {
-        return false
+    val originA = parseOrigin(a) ?: return false
+    val originB = parseOrigin(b) ?: return false
+    return sameOrigin(originA, originB)
+}
+
+// The scheme and authority of url, as a URI, or null when they are not valid.
+// Only they are parsed, because java.net.URI rejects characters that browsers leave
+// in the path, query and fragment, such as "|", "{", "}" and "^".
+internal fun parseOrigin(url: String?): URI? {
+    if (url == null) {
+        return null
     }
+    val separator = url.indexOf("://")
+    if (separator < 0) {
+        return null
+    }
+    val authorityStart = separator + 3
+    val end = listOf('/', '?', '#')
+        .map { url.indexOf(it, authorityStart) }
+        .filter { it >= 0 }
+        .minOrNull() ?: url.length
     return try {
-        sameOrigin(URI(a), URI(b))
+        URI(url.substring(0, end))
     } catch (e: URISyntaxException) {
-        false
+        null
     }
 }
 

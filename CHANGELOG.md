@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- On Android, the WebView bridge of `WebKitWebViewUIImplementation` no longer drops its reply when the page's URL has a character such as `|` in its path, query or fragment. Before, the page waited for the reply forever.
+- On Android, an invalid URL in `bridgeAllowedOrigins` is skipped. Before, it turned off the bridge for every origin.
+- On Android, when a navigation cancels a pending passkey request, the bridge replies with the error `cancelled`, as on iOS. Before, it did not reply.
+
 ## 6.0.0
 
 ### Breaking changes

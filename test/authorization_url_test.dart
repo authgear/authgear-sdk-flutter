@@ -313,6 +313,20 @@ void main() {
       expect(query.containsKey("x_suppress_idp_session_cookie"), false);
     });
 
+    test("without maxAge, as createReauthenticateRequest sends it", () {
+      final query = _serverQuery(
+        ReauthenticateOptions(
+          redirectURI: "com.example.app://host/path",
+          isSsoEnabled: false,
+        )
+            .toRequest("client-id", "id-token", CodeVerifier(rng))
+            .toURL(_authorizationEndpoint, platform: "ios"),
+      );
+
+      // 0 forces the user to authenticate again, as in the iOS and Android SDKs.
+      expect(query["max_age"], "0");
+    });
+
     test("state", () {
       // AuthgearExperimental.createReauthenticateRequest takes a state.
       final query = _serverQuery(
@@ -325,12 +339,7 @@ void main() {
             .toURL(_authorizationEndpoint, platform: "ios"),
       );
 
-      // Known bug: ReauthenticateOptions.toRequest drops state, so the server
-      // never receives it and cannot return it in the redirect.
-      expect(
-        () => expect(query["state"], "a b&c=d%e#f+g"),
-        throwsA(isA<TestFailure>()),
-      );
+      expect(query["state"], "a b&c=d%e#f+g");
     });
   });
 

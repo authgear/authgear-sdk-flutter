@@ -195,11 +195,13 @@ class ReauthenticateOptions {
       // because no new session should be generated so the scopes are not important.
       scope: ["openid", "https://authgear.com/scopes/full-access"],
       isSsoEnabled: isSsoEnabled,
+      state: state,
       codeChallenge: verifier.codeChallenge,
       uiLocales: uiLocales,
       colorScheme: colorScheme,
       idTokenHint: idTokenHint,
-      maxAge: maxAge,
+      // As in the iOS and Android SDKs, no maxAge means 0, so the user must authenticate again.
+      maxAge: maxAge ?? 0,
       oauthProviderAlias: oauthProviderAlias,
       wechatRedirectURI: wechatRedirectURI,
       authenticationFlowGroup: authenticationFlowGroup,

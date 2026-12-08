@@ -12,6 +12,8 @@ import 'exception.dart';
 import 'base64.dart';
 import 'id_token.dart';
 import 'experimental.dart';
+import 'authflow.dart';
+import 'authflow_delegate.dart';
 import 'native.dart' as native;
 import 'ui_implementation.dart'
     show UIImplementation, DeviceBrowserUIImplementation;
@@ -282,11 +284,14 @@ class SettingsActionOptions {
 
 // It seems that dart's convention of iOS' delegate is individual property of write-only function
 // See https://api.dart.dev/stable/2.16.2/dart-io/HttpClient/authenticate.html
-class Authgear implements AuthgearHttpClientDelegate {
+class Authgear implements AuthgearHttpClientDelegate, AuthflowDelegate {
+  @override
   final String clientID;
   final String endpoint;
+  @override
   final String name;
   final bool isSsoEnabled;
+  @override
   final bool preAuthenticatedURLEnabled;
 
   String? _defaultResource;
@@ -299,6 +304,9 @@ class Authgear implements AuthgearHttpClientDelegate {
   late final DPoPProvider _dpopProvider;
   late final APIClient _apiClient;
   late final AuthgearExperimental experimental;
+
+  /// Runs an Authentication Flow with your own UI instead of AuthUI.
+  late final Authflow authflow;
 
   SessionState _sessionStateRaw = SessionState.unknown;
   SessionState get sessionState => _sessionStateRaw;
@@ -316,6 +324,7 @@ class Authgear implements AuthgearHttpClientDelegate {
   DateTime? _expireAt;
 
   String? _idToken;
+  @override
   String? get idTokenHint => _idToken;
   bool get canReauthenticate {
     final idToken = _idToken;
@@ -369,6 +378,7 @@ class Authgear implements AuthgearHttpClientDelegate {
       dpopProvider: _dpopProvider,
     );
     experimental = AuthgearExperimental(this);
+    authflow = Authflow(this);
   }
 
   Future<void> configure({
@@ -1126,7 +1136,60 @@ class Authgear implements AuthgearHttpClientDelegate {
     return userInfo;
   }
 
+  @override
+  String? get internalDefaultResource => _defaultResource;
+
+  @override
+  List<String>? get internalDefaultScopes => _defaultScopes;
+
+  @override
+  CodeVerifier internalNewCodeVerifier() => CodeVerifier(_rng);
+
+  @override
+  Future<String?> internalComputeDPoPJKT() => _dpopProvider.computeJKT();
+
+  @override
+  Future<PushedAuthorizationResponse> internalPushedAuthorizationRequest(
+    Map<String, String> body,
+  ) {
+    return _apiClient.pushedAuthorizationRequest(body);
+  }
+
+  @override
+  Future<String> internalAuthflowRequest(String path, String body) {
+    return _apiClient.authflowRequest(path, body);
+  }
+
+  @override
+  Future<UserInfo> internalExchangeAuthflowCode({
+    required String code,
+    required String codeVerifier,
+  }) async {
+    final xDeviceInfo = await _getXDeviceInfo();
+    final tokenResponse = await _exchangeCodeForToken(
+      code: code,
+      codeVerifier: codeVerifier,
+      xDeviceInfo: xDeviceInfo,
+    );
+    return await _finishAuthenticationWithTokenResponse(tokenResponse);
+  }
+
+  @override
+  Future<UserInfo> internalExchangeAuthflowCodeForReauthentication({
+    required String code,
+    required String codeVerifier,
+  }) async {
+    final xDeviceInfo = await _getXDeviceInfo();
+    final tokenResponse = await _exchangeCodeForToken(
+      code: code,
+      codeVerifier: codeVerifier,
+      xDeviceInfo: xDeviceInfo,
+    );
+    return await _finishReauthenticationWithTokenResponse(tokenResponse);
+  }
+
   /// Internal. Not for use by apps. Returns null when this device has no anonymous user.
+  @override
   Future<String?> internalMakeAnonymousPromotionLoginHint() async {
     final kid = await _storage.getAnonymousKeyID(name);
     if (kid == null) {
@@ -1319,6 +1382,7 @@ class Authgear implements AuthgearHttpClientDelegate {
   }
 
   /// Internal. Not for use by apps.
+  @override
   Future<void> internalDisableAnonymous() async {
     final kid = await _storage.getAnonymousKeyID(name);
     if (kid != null) {

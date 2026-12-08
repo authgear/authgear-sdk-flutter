@@ -1,7 +1,12 @@
 import 'authflow_action.dart';
 import 'authflow_data.dart';
+import 'authflow_decoder.dart';
 import 'authflow_enums.dart';
+import 'authflow_input.dart';
+import 'authflow_requests.dart';
+import 'authflow_serialization.dart';
 import 'authflow_state_context.dart';
+import 'exception.dart';
 
 /// A step of an Authentication Flow. It never changes; each call that passes input returns a new state.
 class AuthflowState {
@@ -31,6 +36,49 @@ class AuthflowState {
     required this.internalRawResult,
     required this.internalContext,
   });
+
+  /// Passes [input] to the step, and returns the next state. This state does not change, so passing input to an
+  /// earlier state takes another branch.
+  ///
+  /// It fails with a `ServerException` when the server rejects the input; this state stays usable.
+  Future<AuthflowState> input(AuthflowInput input) {
+    return _run(authflowInputPath, authflowInputBody(stateToken, input, null));
+  }
+
+  /// Passes several inputs at once, and returns the state after the last.
+  Future<AuthflowState> batchInput(List<AuthflowInput> inputs) {
+    return _run(authflowInputPath, authflowInputBody(stateToken, null, inputs));
+  }
+
+  /// Retrieves this state again.
+  Future<AuthflowState> refresh() {
+    return _run(authflowRetrievePath, authflowStateTokenBody(stateToken));
+  }
+
+  /// The state as a string to keep, so that `Authflow.restore` can rebuild it, for example after the operating system
+  /// ended the app. It holds the PKCE code verifier: keep it with the app's own saved state, and never log it or send it.
+  String serialize() {
+    final context = internalContext;
+    return serializeAuthflowState(
+      internalRawResult,
+      context.containerName,
+      context.createdFlowType,
+      context.codeVerifier,
+    );
+  }
+
+  Future<AuthflowState> _run(String path, String body) async {
+    if (this is AuthflowFinishedState) {
+      throw const AuthgearRuntimeException(
+        "The flow has finished. Pass the state to finishLogin() or another finish method.",
+      );
+    }
+    final text = await internalContext.delegate.internalAuthflowRequest(
+      path,
+      body,
+    );
+    return decodeAuthflowState(decodeAuthflowResult(text), internalContext);
+  }
 }
 
 /// A login link step. Only this state can wait for the link to be approved.

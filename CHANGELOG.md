@@ -6,10 +6,11 @@
 
 - Authflow API support, which runs an Authentication Flow with your own UI. It needs a server that supports `POST /oauth2/par`, and a first-party OAuth client. Including:
   - `Authgear.authflow`
-  - `Authflow.login()`, `signup()`, `signupLogin()`, `reauth()`, `promote()`, `accountRecovery()`, `accountRecoveryWithLink()`
+  - `Authflow.login()`, `signup()`, `signupLogin()`, `reauth()`, `promote()`, `accountRecovery()`, `accountRecoveryWithLink()`, `inspectLoginLink()`, `approveLoginLink()`
   - `Authflow.finishLogin()`, `finishSignup()`, `finishSignupLogin()`, `finishReauth()`, `finishPromote()`
   - `Authflow.restore()`
   - `AuthflowState.input()`, `batchInput()`, `refresh()`, `serialize()`
+  - `AuthflowLoginLinkState.waitForApproval()`, `AuthflowLoginLinkWait.cancel()`
   - `AuthgearRuntimeException`, thrown for a mistake in the app's code
 
 ### Fixed

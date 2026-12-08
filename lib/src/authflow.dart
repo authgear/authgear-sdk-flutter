@@ -154,6 +154,22 @@ class Authflow {
     return _finish(state, AuthflowType.reauth, "finishReauth()");
   }
 
+  /// Checks that a login link can be approved, without approving it. It is what an approval page does first, so an invalid
+  /// link fails before anything is approved. It needs no flow on this device. It fails with [AuthflowInvalidLinkException]
+  /// when the link has no `code`, and with a `ServerException` when the server rejects it, such as for an invalid or a
+  /// rate limited code.
+  ///
+  /// [link] is the URL the email or SMS links to.
+  Future<void> inspectLoginLink(Uri link) {
+    return _inspectOrApprove(authflowLoginLinkInspectPath, link);
+  }
+
+  /// Approves a login link, which lets the wait for it, on this or another device, go on. It needs no flow on this
+  /// device. It fails like [inspectLoginLink].
+  Future<void> approveLoginLink(Uri link) {
+    return _inspectOrApprove(authflowLoginLinkApprovePath, link);
+  }
+
   /// Resumes a flow saved with `AuthflowState.serialize`, such as after the app was ended. It makes no request.
   ///
   /// It throws [AuthflowInvalidSerializedStateException] when the string cannot be read, for example one saved by an
@@ -222,6 +238,14 @@ class Authflow {
       decodeAuthflowResult(text),
       AuthflowStateContext(_delegate, flowType, verifier.value),
     );
+  }
+
+  Future<void> _inspectOrApprove(String path, Uri link) async {
+    final code =
+        authflowLinkCode(link) ?? (throw const AuthflowInvalidLinkException());
+    // A success body, `{"result": {}}`, has nothing to read.
+    await _delegate.internalAuthflowRequest(
+        path, authflowLoginLinkCodeBody(code));
   }
 
   Future<UserInfo> _finish(

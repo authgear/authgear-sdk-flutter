@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart'
     show SharedPreferences;
 import 'package:flutter_authgear/flutter_authgear.dart';
+import 'native_auth/native_auth_page.dart';
 
 const redirectURI = "com.authgear.exampleapp.flutter://host/path";
 var wechatRedirectURI = "";
@@ -523,6 +524,14 @@ class _MyAppState extends State<MyApp> {
                           _onPressAuthenticate(context);
                         },
                 ),
+                TextButton(
+                  onPressed: _unconfigured || _loading
+                      ? null
+                      : () {
+                          _onPressAuthenticateNatively(context);
+                        },
+                  child: const Text("Authenticate Natively"),
+                ),
                 SessionStateButton(
                   sessionState: _authgear.sessionState,
                   targetState: SessionState.noSession,
@@ -774,6 +783,24 @@ class _MyAppState extends State<MyApp> {
       setState(() {
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _onPressAuthenticateNatively(BuildContext context) async {
+    final userInfo = await Navigator.of(context).push<UserInfo>(
+      MaterialPageRoute(
+        builder: (context) => NativeAuthPage(
+          authgear: _authgear,
+          authenticated: _authgear.sessionState == SessionState.authenticated,
+          anonymous: _isAnonymous,
+        ),
+      ),
+    );
+    if (userInfo != null) {
+      setState(() {
+        _userInfo = userInfo;
+      });
+      await _syncAuthgearState();
     }
   }
 

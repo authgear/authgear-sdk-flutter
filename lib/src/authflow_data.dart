@@ -21,12 +21,14 @@ final class AuthflowUnknownData extends AuthflowData {
   const AuthflowUnknownData(this.type);
 }
 
+/// The options of an `identify` step, one for each way to identify.
 final class AuthflowIdentificationData extends AuthflowData {
   final List<AuthflowIdentificationOption> options;
 
   AuthflowIdentificationData({required this.options});
 }
 
+/// The options of an `authenticate` step, one for each way to authenticate.
 final class AuthflowAuthenticationData extends AuthflowData {
   final List<AuthflowAuthenticationOption> options;
   final bool deviceTokenEnabled;
@@ -37,6 +39,7 @@ final class AuthflowAuthenticationData extends AuthflowData {
   });
 }
 
+/// The OAuth provider the user must be sent to, to continue an `identify` step.
 final class AuthflowOAuthData extends AuthflowData {
   final String? oauthProviderAlias;
   final String? oauthProviderType;
@@ -53,30 +56,35 @@ final class AuthflowOAuthData extends AuthflowData {
   });
 }
 
+/// The existing accounts the new identity can be linked to.
 final class AuthflowAccountLinkingIdentificationData extends AuthflowData {
   final List<AuthflowAccountLinkingOption> options;
 
   AuthflowAccountLinkingIdentificationData({required this.options});
 }
 
+/// The options of a `create_authenticator` step.
 final class AuthflowCreateAuthenticatorData extends AuthflowData {
   final List<AuthflowCreateAuthenticatorOption> options;
 
   AuthflowCreateAuthenticatorData({required this.options});
 }
 
+/// The recovery codes to show to the user.
 final class AuthflowViewRecoveryCodeData extends AuthflowData {
   final List<String> recoveryCodes;
 
   AuthflowViewRecoveryCodeData({required this.recoveryCodes});
 }
 
+/// The form of a `fill_in_user_profile` or `fill_form` step.
 final class AuthflowFillFormData extends AuthflowData {
   final AuthflowForm form;
 
   AuthflowFillFormData({required this.form});
 }
 
+/// The channels a one-time password can be sent through.
 final class AuthflowSelectOobOtpChannelsData extends AuthflowData {
   final List<AuthflowOobChannel> channels;
   final String? maskedClaimValue;
@@ -87,6 +95,7 @@ final class AuthflowSelectOobOtpChannelsData extends AuthflowData {
   });
 }
 
+/// A step that verifies a one-time password sent to the user, by code or by link.
 final class AuthflowVerifyOobOtpData extends AuthflowData {
   final AuthflowOobChannel? channel;
   final AuthflowOtpForm? otpForm;
@@ -117,6 +126,7 @@ final class AuthflowVerifyOobOtpData extends AuthflowData {
   });
 }
 
+/// The WebAuthn creation options of a `prompt_create_passkey` step.
 final class AuthflowCreatePasskeyData extends AuthflowData {
   /// The raw WebAuthn creation options. It cannot be modified.
   final Map<String, dynamic>? creationOptions;
@@ -128,6 +138,7 @@ final class AuthflowCreatePasskeyData extends AuthflowData {
   });
 }
 
+/// The secret of an authenticator app (TOTP) to set up.
 final class AuthflowCreateTotpData extends AuthflowData {
   final String secret;
   final String otpauthUri;
@@ -135,6 +146,7 @@ final class AuthflowCreateTotpData extends AuthflowData {
   AuthflowCreateTotpData({required this.secret, required this.otpauthUri});
 }
 
+/// The password policy of a step that asks for a new password.
 final class AuthflowNewPasswordData extends AuthflowData {
   final AuthflowPasswordPolicy? passwordPolicy;
   final String? maskedTarget;
@@ -147,18 +159,21 @@ final class AuthflowNewPasswordData extends AuthflowData {
   });
 }
 
+/// The options of the `identify` step of an account recovery flow.
 final class AuthflowAccountRecoveryIdentificationData extends AuthflowData {
   final List<AuthflowAccountRecoveryIdentificationOption> options;
 
   AuthflowAccountRecoveryIdentificationData({required this.options});
 }
 
+/// The destinations the account recovery code can be sent to.
 final class AuthflowAccountRecoverySelectDestinationData extends AuthflowData {
   final List<AuthflowAccountRecoveryDestinationOption> options;
 
   AuthflowAccountRecoverySelectDestinationData({required this.options});
 }
 
+/// A step that verifies the account recovery code, which is sent by code or by link.
 final class AuthflowAccountRecoveryVerifyCodeData extends AuthflowData {
   final String maskedDisplayName;
   final AuthflowOobChannel channel;
@@ -177,6 +192,7 @@ final class AuthflowAccountRecoveryVerifyCodeData extends AuthflowData {
   });
 }
 
+/// The data of a finished flow.
 final class AuthflowFinishedData extends AuthflowData {
   /// Internal. Not for use by apps. It is a secret: never log it.
   final String? internalCode;

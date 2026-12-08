@@ -317,6 +317,15 @@ class OIDCTokenRequest {
   }
 }
 
+class PushedAuthorizationResponse {
+  final String requestUri;
+  final int expiresIn;
+
+  PushedAuthorizationResponse.fromJSON(dynamic json)
+      : requestUri = json["request_uri"],
+        expiresIn = json["expires_in"].toInt();
+}
+
 class OIDCTokenResponse {
   final String? idToken;
   final String? tokenType;
@@ -534,6 +543,52 @@ class APIClient {
       body: jsonEncode({"purpose": purpose}),
     );
     return _decodeAPIResponseJSON(httpResponse, ChallengeResponse.fromJSON);
+  }
+
+  Future<PushedAuthorizationResponse> pushedAuthorizationRequest(
+    Map<String, String> body,
+  ) async {
+    final url = await _buildApiUrl("/oauth2/par");
+    final httpResponse = await _post(_plainHttpClient, url, body: body);
+    _throwIfNotAnErrorObject(httpResponse);
+    return _decodeOIDCResponseJSON(
+      httpResponse,
+      PushedAuthorizationResponse.fromJSON,
+    );
+  }
+
+  /// POSTs [body], a JSON string, to [path] of the Authentication Flow API, and returns the response body.
+  Future<String> authflowRequest(String path, String body) async {
+    final url = await _buildApiUrl(path);
+    final httpResponse = await _post(
+      _plainHttpClient,
+      url,
+      headers: {"content-type": "application/json; charset=UTF-8"},
+      body: body,
+    );
+    _throwIfNotAnErrorObject(httpResponse);
+    _decodeAPIResponse(httpResponse);
+    return utf8.decode(httpResponse.bodyBytes);
+  }
+
+  /// An older server answers an unknown path with a body that is not JSON, which the decoders below cannot read.
+  void _throwIfNotAnErrorObject(Response resp) {
+    if (resp.statusCode < 400) {
+      return;
+    }
+    Object? json;
+    try {
+      json = jsonDecode(utf8.decode(resp.bodyBytes));
+    } on FormatException {
+      json = null;
+    }
+    if (json is! Map) {
+      throw AuthgearException(
+        Exception(
+          "unexpected response from the server: HTTP ${resp.statusCode}",
+        ),
+      );
+    }
   }
 
   Future<void> sendWechatAuthCallback({

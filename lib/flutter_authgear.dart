@@ -39,7 +39,7 @@ export 'src/authflow.dart' show Authflow;
 export 'src/authflow_state.dart'
     show AuthflowState, AuthflowLoginLinkState, AuthflowFinishedState;
 export 'src/authflow_action.dart' show AuthflowAction;
-export 'src/authflow_login_link.dart' show AuthflowLoginLinkWait;
+export 'src/authflow_login_link.dart' show AuthflowCancellable;
 export 'src/authflow_input.dart' show AuthflowInput;
 export 'src/authflow_exceptions.dart'
     show AuthflowInvalidLinkException, AuthflowInvalidSerializedStateException;

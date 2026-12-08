@@ -289,7 +289,7 @@ void main() {
   test("the handle: cancel fails the future with CancelException", () async {
     final c = AuthflowCancellation();
     refreshImpl = (s) async => linkState(canCheck: false);
-    final handle = AuthflowLoginLinkWait(wait(c), c);
+    final handle = AuthflowCancellable(wait(c), c);
     handle.cancel();
     await expectLater(handle.future, throwsA(isA<CancelException>()));
   });

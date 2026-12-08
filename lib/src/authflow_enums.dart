@@ -39,6 +39,25 @@ extension AuthflowTypeExtension on AuthflowType {
 AuthflowType authflowTypeFromValue(String? raw) => authflowEnumFromValue(
     AuthflowType.values, (e) => e.value, raw, AuthflowType.unknown);
 
+/// Internal. The method that finishes a flow of [type], or null when it has none.
+String? authflowFinishFunctionName(AuthflowType type) {
+  switch (type) {
+    case AuthflowType.login:
+      return "finishLogin()";
+    case AuthflowType.signup:
+      return "finishSignup()";
+    case AuthflowType.signupLogin:
+      return "finishSignupLogin()";
+    case AuthflowType.reauth:
+      return "finishReauth()";
+    case AuthflowType.promote:
+      return "finishPromote()";
+    case AuthflowType.accountRecovery:
+    case AuthflowType.unknown:
+      return null;
+  }
+}
+
 /// The type of the current step.
 ///
 /// Open: a later SDK may add entries in a minor release. Keep a `default` branch.

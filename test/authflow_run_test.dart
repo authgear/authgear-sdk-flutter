@@ -155,19 +155,10 @@ void main() {
     });
 
     test("a state from account recovery has no finish method", () {
-      // The decoder never makes a finished account recovery state finished, so it is built by hand.
-      final base = finishedState(d, AuthflowType.login);
-      final s = AuthflowFinishedState(
-        stateToken: base.stateToken,
-        type: base.type,
-        rawType: base.rawType,
-        name: base.name,
-        action: base.action,
-        internalRawResult: base.internalRawResult,
-        internalContext:
-            AuthflowStateContext(d, AuthflowType.accountRecovery, null),
-        internalCode: "code1",
-      );
+      final s = decodeAuthflowState(
+        decodeAuthflowResult(_finished.replaceAll('"code":"code1"', '')),
+        AuthflowStateContext(d, AuthflowType.accountRecovery, null),
+      ) as AuthflowFinishedState;
       expect(
         () => validateAuthflowFinish(
             s, AuthflowType.login, "finishLogin()", "default"),
@@ -248,8 +239,41 @@ void main() {
         () => s.batchInput([]),
         () => s.refresh(),
       ]) {
-        await expectLater(call(), throwsA(isA<AuthgearRuntimeException>()));
+        await expectLater(
+          call(),
+          throwsA(isA<AuthgearRuntimeException>().having(
+            (e) => e.message,
+            "message",
+            "The flow has finished. Pass the state to finishLogin().",
+          )),
+        );
       }
+      await expectLater(
+        finishedState(d, AuthflowType.signup).refresh(),
+        throwsA(isA<AuthgearRuntimeException>().having(
+          (e) => e.message,
+          "message",
+          "The flow has finished. Pass the state to finishSignup().",
+        )),
+      );
+      expect(d.requests, isEmpty);
+    });
+
+    test("a finished account recovery state accepts no input either", () async {
+      final s = decodeAuthflowState(
+        decodeAuthflowResult(_finished.replaceAll('"code":"code1"', '')),
+        AuthflowStateContext(d, AuthflowType.accountRecovery, null),
+      );
+      expect(s, isA<AuthflowFinishedState>());
+      d.reply = null;
+      await expectLater(
+        s.input(AuthflowInput({"a": 1})),
+        throwsA(isA<AuthgearRuntimeException>().having(
+          (e) => e.message,
+          "message",
+          "The flow has finished.",
+        )),
+      );
       expect(d.requests, isEmpty);
     });
 

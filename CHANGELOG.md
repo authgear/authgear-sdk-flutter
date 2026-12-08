@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- Authflow API support, which runs an Authentication Flow with your own UI. It needs a server that supports `POST /oauth2/par`, and a first-party OAuth client. Including:
+  - `Authgear.authflow`
+  - `Authflow.login()`, `signup()`, `signupLogin()`, `reauth()`, `promote()`, `accountRecovery()`, `accountRecoveryWithLink()`
+  - `Authflow.finishLogin()`, `finishSignup()`, `finishSignupLogin()`, `finishReauth()`, `finishPromote()`
+  - `Authflow.restore()`
+  - `AuthflowState.input()`, `batchInput()`, `refresh()`, `serialize()`
+  - `AuthgearRuntimeException`, thrown for a mistake in the app's code
+
 ### Fixed
 
 - On Android, the WebView bridge of `WebKitWebViewUIImplementation` no longer drops its reply when the page's URL has a character such as `|` in its path, query or fragment. Before, the page waited for the reply forever.

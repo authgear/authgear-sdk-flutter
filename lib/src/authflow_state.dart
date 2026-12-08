@@ -112,9 +112,9 @@ final class AuthflowLoginLinkState extends AuthflowState {
   /// The websocket sends no cookie and no DPoP proof, and uses none of the settings of the `Client` the app gave
   /// `Authgear`: an app whose `Client` adds headers, a proxy or certificate pinning has them on every other request but
   /// not on this connection. It carries no token.
-  AuthflowCancellable waitForApproval() {
+  AuthflowCancellable waitForLoginLinkApproval() {
     final cancellation = AuthflowCancellation();
-    final future = waitForLoginLinkApproval(
+    final future = awaitLoginLinkApproval(
       this,
       authflowLoginLinkEnvironment(),
       cancellation,

@@ -94,7 +94,7 @@ void main() {
       );
 
   Future<AuthflowState> wait(AuthflowCancellation c, [AuthflowState? s]) =>
-      waitForLoginLinkApproval(
+      awaitLoginLinkApproval(
           (s ?? linkState()) as AuthflowLoginLinkState, environment(), c);
 
   test("the decoder gives a state the wait connects with", () async {

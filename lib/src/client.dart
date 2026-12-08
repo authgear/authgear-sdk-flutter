@@ -70,7 +70,7 @@ class OIDCAuthenticationRequest {
       q["scope"] = scope.join(" ");
     }
 
-    final xPlatform = platform ?? _currentPlatform();
+    final xPlatform = platform ?? currentPlatform();
     if (xPlatform != null) {
       q["x_platform"] = xPlatform;
     }
@@ -188,7 +188,7 @@ class OIDCAuthenticationRequest {
   }
 }
 
-String? _currentPlatform() {
+String? currentPlatform() {
   if (Platform.isIOS) {
     return "ios";
   }

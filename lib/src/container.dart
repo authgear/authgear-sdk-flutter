@@ -100,7 +100,7 @@ class AuthenticateOptions {
       clientID: clientID,
       redirectURI: redirectURI,
       responseType: ResponseType.code,
-      scope: _getAuthenticationScopes(
+      scope: getAuthenticationScopes(
         preAuthenticatedURLEnabled: preAuthenticatedURLEnabled ?? false,
         additionalScopes: scopes ?? defaultScopes,
       ),
@@ -123,7 +123,7 @@ class AuthenticateOptions {
 
 /// Returns the scopes to request. [additionalScopes] are merged after the scopes
 /// required by the SDK, so the scopes required by the SDK are always requested.
-List<String> _getAuthenticationScopes({
+List<String> getAuthenticationScopes({
   required bool preAuthenticatedURLEnabled,
   List<String>? additionalScopes,
 }) {
@@ -152,7 +152,7 @@ List<String>? getAnonymousScopes(List<String>? scopes) {
   if (scopes == null) {
     return null;
   }
-  return _getAuthenticationScopes(
+  return getAuthenticationScopes(
     preAuthenticatedURLEnabled: false,
     additionalScopes: scopes,
   );
@@ -181,6 +181,20 @@ class ReauthenticateOptions {
     this.authenticationFlowGroup,
   });
 
+  /// The scopes of a reauthentication. [additionalScopes] are merged after the scopes required by the SDK.
+  /// `offline_access` is not needed because we don't want a new refresh token to be generated.
+  /// device_sso and pre-authentictated-url is also not needed,
+  /// because no new session should be generated so the scopes are not important.
+  static List<String> getScopes(List<String>? additionalScopes) {
+    final scopes = ["openid", "https://authgear.com/scopes/full-access"];
+    for (final scope in additionalScopes ?? const <String>[]) {
+      if (!scopes.contains(scope)) {
+        scopes.add(scope);
+      }
+    }
+    return scopes;
+  }
+
   OIDCAuthenticationRequest toRequest(
     String clientID,
     String idTokenHint,
@@ -190,10 +204,7 @@ class ReauthenticateOptions {
       clientID: clientID,
       redirectURI: redirectURI,
       responseType: ResponseType.code,
-      // offline_access is not needed because we don't want a new refresh token to be generated
-      // device_sso and pre-authentictated-url is also not needed,
-      // because no new session should be generated so the scopes are not important.
-      scope: ["openid", "https://authgear.com/scopes/full-access"],
+      scope: ReauthenticateOptions.getScopes(null),
       isSsoEnabled: isSsoEnabled,
       state: state,
       codeChallenge: verifier.codeChallenge,
@@ -1035,7 +1046,7 @@ class Authgear implements AuthgearHttpClientDelegate {
         BiometricRequest(
           clientID: clientID,
           jwt: jwt,
-          scope: _getAuthenticationScopes(
+          scope: getAuthenticationScopes(
             preAuthenticatedURLEnabled: preAuthenticatedURLEnabled,
             additionalScopes: scopes ?? _defaultScopes,
           ),
@@ -1072,27 +1083,10 @@ class Authgear implements AuthgearHttpClientDelegate {
     /// Scopes to request. See [authenticate]. Defaults to the `scopes` given to [configure].
     List<String>? scopes,
   }) async {
-    final kid = await _storage.getAnonymousKeyID(name);
-    if (kid == null) {
+    final loginHint = await internalMakeAnonymousPromotionLoginHint();
+    if (loginHint == null) {
       throw Exception("anonymous kid not found");
     }
-    final challengeResponse = await _apiClient.getChallenge(
-      "anonymous_request",
-    );
-    final now = DateTime.now().toUtc().millisecondsSinceEpoch / 1000;
-    final payload = {
-      "iat": now,
-      "exp": now + 300,
-      "challenge": challengeResponse.token,
-      "action": "promote",
-    };
-    final jwt = await native.signWithAnonymousPrivateKey(
-      kid: kid,
-      payload: payload,
-    );
-    final loginHint = Uri.parse(
-      "https://authgear.com/login_hint",
-    ).replace(queryParameters: {"type": "anonymous", "jwt": jwt}).toString();
 
     final codeVerifier = CodeVerifier(_rng);
     final oidcRequest = OIDCAuthenticationRequest(
@@ -1101,7 +1095,7 @@ class Authgear implements AuthgearHttpClientDelegate {
       responseType: ResponseType.code,
       // device_sso and pre-authentictated-url is also not needed,
       // because anonymous users are not allowed to perform SSO.
-      scope: _getAuthenticationScopes(
+      scope: getAuthenticationScopes(
         preAuthenticatedURLEnabled: false,
         additionalScopes: scopes ?? _defaultScopes,
       ),
@@ -1127,9 +1121,34 @@ class Authgear implements AuthgearHttpClientDelegate {
       redirectURI: redirectURI,
       codeVerifier: codeVerifier,
     );
-    await _disableAnonymous();
+    await internalDisableAnonymous();
     await disableBiometric();
     return userInfo;
+  }
+
+  /// Internal. Not for use by apps. Returns null when this device has no anonymous user.
+  Future<String?> internalMakeAnonymousPromotionLoginHint() async {
+    final kid = await _storage.getAnonymousKeyID(name);
+    if (kid == null) {
+      return null;
+    }
+    final challengeResponse = await _apiClient.getChallenge(
+      "anonymous_request",
+    );
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch / 1000;
+    final payload = {
+      "iat": now,
+      "exp": now + 300,
+      "challenge": challengeResponse.token,
+      "action": "promote",
+    };
+    final jwt = await native.signWithAnonymousPrivateKey(
+      kid: kid,
+      payload: payload,
+    );
+    return Uri.parse(
+      "https://authgear.com/login_hint",
+    ).replace(queryParameters: {"type": "anonymous", "jwt": jwt}).toString();
   }
 
   Future<UserInfo> authenticateAnonymously({
@@ -1299,7 +1318,8 @@ class Authgear implements AuthgearHttpClientDelegate {
     return userInfo;
   }
 
-  Future<void> _disableAnonymous() async {
+  /// Internal. Not for use by apps.
+  Future<void> internalDisableAnonymous() async {
     final kid = await _storage.getAnonymousKeyID(name);
     if (kid != null) {
       await native.removeAnonymousPrivateKey(kid);
@@ -1349,12 +1369,28 @@ class Authgear implements AuthgearHttpClientDelegate {
       );
     }
 
+    return await _exchangeCodeForToken(
+      code: code,
+      redirectURI: redirectURI,
+      codeVerifier: codeVerifier.value,
+      xDeviceInfo: xDeviceInfo,
+      grantType: grantType,
+    );
+  }
+
+  Future<OIDCTokenResponse> _exchangeCodeForToken({
+    required String code,
+    String? redirectURI,
+    required String codeVerifier,
+    required String xDeviceInfo,
+    GrantType grantType = GrantType.authorizationCode,
+  }) async {
     final tokenRequest = OIDCTokenRequest(
       grantType: grantType,
       clientID: clientID,
       code: code,
       redirectURI: redirectURI,
-      codeVerifier: codeVerifier.value,
+      codeVerifier: codeVerifier,
       xDeviceInfo: xDeviceInfo,
     );
     final tokenResponse = await _apiClient.sendTokenRequest(tokenRequest);
@@ -1373,6 +1409,12 @@ class Authgear implements AuthgearHttpClientDelegate {
       codeVerifier: codeVerifier,
       xDeviceInfo: xDeviceInfo,
     );
+    return await _finishAuthenticationWithTokenResponse(tokenResponse);
+  }
+
+  Future<UserInfo> _finishAuthenticationWithTokenResponse(
+    OIDCTokenResponse tokenResponse,
+  ) async {
     await _persistTokenResponse(
       tokenResponse,
       SessionStateChangeReason.authenticated,
@@ -1409,6 +1451,12 @@ class Authgear implements AuthgearHttpClientDelegate {
       codeVerifier: codeVerifier,
       xDeviceInfo: xDeviceInfo,
     );
+    return await _finishReauthenticationWithTokenResponse(tokenResponse);
+  }
+
+  Future<UserInfo> _finishReauthenticationWithTokenResponse(
+    OIDCTokenResponse tokenResponse,
+  ) async {
     final idToken = tokenResponse.idToken;
     if (idToken != null) {
       _idToken = idToken;

@@ -81,7 +81,7 @@ class NativeAuthEmailLinkFlow implements NativeAuthFlow {
       return null;
     }
 
-    AuthflowLoginLinkWait? wait = current.waitForApproval();
+    AuthflowCancellable? wait = current.waitForApproval();
     AuthflowState? approved;
     while (approved == null) {
       final active = wait;
@@ -143,7 +143,7 @@ class NativeAuthEmailLinkFlow implements NativeAuthFlow {
   }
 
   /// The state a stopped wait returned, or null when it was stopped before the check.
-  Future<AuthflowState?> _settle(AuthflowLoginLinkWait wait) async {
+  Future<AuthflowState?> _settle(AuthflowCancellable wait) async {
     try {
       return await wait.future;
     } on CancelException {

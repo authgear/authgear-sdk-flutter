@@ -298,7 +298,7 @@ AuthflowFinishRequest validateAuthflowFinish(
   final createdFlowType = context.createdFlowType;
   if (createdFlowType != flowType) {
     final start = _startFunctionName(createdFlowType);
-    final finish = _finishFunctionName(createdFlowType);
+    final finish = authflowFinishFunctionName(createdFlowType);
     if (finish == null) {
       throw AuthgearRuntimeException(
         "$methodName was called with a state from $start, which has no finish method. "
@@ -320,7 +320,11 @@ AuthflowFinishRequest validateAuthflowFinish(
   if (codeVerifier == null) {
     throw StateError("The state has no code verifier.");
   }
-  return AuthflowFinishRequest(state.internalCode, codeVerifier);
+  final code = state.internalCode;
+  if (code == null) {
+    throw StateError("The state has no code.");
+  }
+  return AuthflowFinishRequest(code, codeVerifier);
 }
 
 String _startFunctionName(AuthflowType type) {
@@ -339,23 +343,5 @@ String _startFunctionName(AuthflowType type) {
       return "accountRecovery()";
     case AuthflowType.unknown:
       return "an unknown flow";
-  }
-}
-
-String? _finishFunctionName(AuthflowType type) {
-  switch (type) {
-    case AuthflowType.login:
-      return "finishLogin()";
-    case AuthflowType.signup:
-      return "finishSignup()";
-    case AuthflowType.signupLogin:
-      return "finishSignupLogin()";
-    case AuthflowType.reauth:
-      return "finishReauth()";
-    case AuthflowType.promote:
-      return "finishPromote()";
-    case AuthflowType.accountRecovery:
-    case AuthflowType.unknown:
-      return null;
   }
 }

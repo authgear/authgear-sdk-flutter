@@ -35,14 +35,16 @@ void main() {
       expect(s.action.data, isA<AuthflowFinishedData>());
     });
 
-    test("a finished account recovery flow stays a plain state", () {
+    test("a finished account recovery flow is a finished state with no code",
+        () {
       final s = state(
         "account_recovery",
         '{"type":"finished","data":{}}',
         flowType: AuthflowType.accountRecovery,
       );
-      expect(s, isNot(isA<AuthflowFinishedState>()));
+      expect(s, isA<AuthflowFinishedState>());
       expect(s.isFinished, true);
+      expect((s as AuthflowFinishedState).internalCode, isNull);
     });
 
     test("a finished flow without a code fails", () {

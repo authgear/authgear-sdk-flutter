@@ -70,8 +70,12 @@ class AuthflowState {
 
   Future<AuthflowState> _run(String path, String body) async {
     if (this is AuthflowFinishedState) {
-      throw const AuthgearRuntimeException(
-        "The flow has finished. Pass the state to finishLogin() or another finish method.",
+      final finish =
+          authflowFinishFunctionName(internalContext.createdFlowType);
+      throw AuthgearRuntimeException(
+        finish == null
+            ? "The flow has finished."
+            : "The flow has finished. Pass the state to $finish.",
       );
     }
     final text = await internalContext.delegate.internalAuthflowRequest(
@@ -123,10 +127,11 @@ final class AuthflowLoginLinkState extends AuthflowState {
   }
 }
 
-/// A flow that finished with a code. Pass it to the finish method of the flow.
+/// A flow that finished. It accepts no further input. Pass it to the finish method of the flow, if the flow has one:
+/// an account recovery flow issues no code, so it has none.
 final class AuthflowFinishedState extends AuthflowState {
-  /// Internal. Not for use by apps. It is a secret: never log it.
-  final String internalCode;
+  /// Internal. Not for use by apps. It is a secret: never log it. Null for an account recovery flow.
+  final String? internalCode;
 
   AuthflowFinishedState({
     required super.stateToken,

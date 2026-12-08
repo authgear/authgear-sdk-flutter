@@ -46,11 +46,13 @@ AuthflowState decodeAuthflowState(
   final action = _decodeAction(frozen.authflowObject("action"));
 
   final data = action.data;
-  // Account recovery issues no code, so a finished account recovery flow stays a plain state.
-  if (data is AuthflowFinishedData &&
-      context.createdFlowType != AuthflowType.accountRecovery) {
-    final code = data.internalCode ??
-        authflowInvalidResponse("a finished flow has no code");
+  if (data is AuthflowFinishedData) {
+    // Account recovery issues no code; every other flow does.
+    final code = data.internalCode;
+    if (code == null &&
+        context.createdFlowType != AuthflowType.accountRecovery) {
+      authflowInvalidResponse("a finished flow has no code");
+    }
     return AuthflowFinishedState(
       stateToken: stateToken,
       type: type,

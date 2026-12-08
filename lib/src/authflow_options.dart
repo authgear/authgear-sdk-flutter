@@ -2,6 +2,7 @@ import 'authflow_enums.dart';
 
 // The option and helper classes of the data of a step. Only the SDK builds them.
 
+/// The bot protection a step requires.
 class AuthflowBotProtection {
   final bool enabled;
   final AuthflowBotProtectionProviderType? providerType;
@@ -9,6 +10,7 @@ class AuthflowBotProtection {
   AuthflowBotProtection({required this.enabled, required this.providerType});
 }
 
+/// The password history rule of a password policy.
 class AuthflowPasswordHistory {
   final bool enabled;
   final int? size;
@@ -21,6 +23,7 @@ class AuthflowPasswordHistory {
   });
 }
 
+/// The rules a new password must follow.
 class AuthflowPasswordPolicy {
   final int? minimumLength;
   final bool uppercaseRequired;
@@ -45,6 +48,7 @@ class AuthflowPasswordPolicy {
   });
 }
 
+/// The constraints of a form field.
 class AuthflowFormFieldConstraints {
   final int? minLength;
   final int? maxLength;
@@ -63,6 +67,7 @@ class AuthflowFormFieldConstraints {
   });
 }
 
+/// A field of a form.
 class AuthflowFormField {
   final String key;
   final AuthflowFormFieldType type;
@@ -86,6 +91,7 @@ class AuthflowFormField {
   });
 }
 
+/// A form with the fields of a step.
 class AuthflowForm {
   final String? name;
   final List<AuthflowFormField> fields;
@@ -93,6 +99,7 @@ class AuthflowForm {
   AuthflowForm({required this.name, required this.fields});
 }
 
+/// A way to identify in an `identify` step.
 class AuthflowIdentificationOption {
   final AuthflowIdentification identification;
   final AuthflowBotProtection? botProtection;
@@ -123,6 +130,7 @@ class AuthflowIdentificationOption {
   });
 }
 
+/// A way to authenticate in an `authenticate` step.
 class AuthflowAuthenticationOption {
   final AuthflowAuthentication authentication;
   final AuthflowBotProtection? botProtection;
@@ -143,6 +151,7 @@ class AuthflowAuthenticationOption {
   });
 }
 
+/// The claim a new authenticator is created for.
 class AuthflowCreateAuthenticatorTarget {
   final String maskedDisplayName;
   final bool verificationRequired;
@@ -153,6 +162,7 @@ class AuthflowCreateAuthenticatorTarget {
   });
 }
 
+/// An authenticator that can be created in a `create_authenticator` step.
 class AuthflowCreateAuthenticatorOption {
   final AuthflowAuthentication authentication;
   final AuthflowBotProtection? botProtection;
@@ -171,6 +181,7 @@ class AuthflowCreateAuthenticatorOption {
   });
 }
 
+/// An existing account a new identity can be linked to.
 class AuthflowAccountLinkingOption {
   final AuthflowIdentification identification;
   final String? maskedDisplayName;
@@ -191,6 +202,7 @@ class AuthflowAccountLinkingOption {
   });
 }
 
+/// A way to identify in an account recovery flow.
 class AuthflowAccountRecoveryIdentificationOption {
   final AuthflowIdentification identification;
   final AuthflowBotProtection? botProtection;
@@ -201,6 +213,7 @@ class AuthflowAccountRecoveryIdentificationOption {
   });
 }
 
+/// A destination an account recovery code can be sent to.
 class AuthflowAccountRecoveryDestinationOption {
   final String maskedDisplayName;
   final AuthflowOobChannel channel;

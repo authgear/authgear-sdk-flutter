@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_authgear/flutter_authgear.dart';
 
+import 'native_auth_flow_page.dart' show describeNativeAuthError;
 import 'native_auth_screen.dart';
 import 'native_auth_support.dart';
 
@@ -83,56 +84,61 @@ class NativeAuthEmailLinkFlow implements NativeAuthFlow {
 
     AuthflowCancellable? wait = current.waitForLoginLinkApproval();
     AuthflowState? approved;
-    while (approved == null) {
-      final active = wait;
-      final submission = await screen.showFormUntil(
-        until: active?.future ?? Completer<void>().future,
-        message:
-            "A link was sent to ${current!.data.maskedClaimValue}. Open it to log in. "
-            "To approve it in this app instead, paste it here.",
-        fields: const [NativeAuthField.link],
-        buttonTitle: "Approve pasted link",
-        extraButtons: [active == null ? _again : _stop, _resend],
-      );
-      if (submission == null) {
-        // The wait ended: with the next state, or with an error.
-        try {
-          approved = await active!.future;
-        } on CancelException {
-          wait = null;
-        } catch (e) {
-          wait = null;
-          await screen.showMessage("$e");
-        }
-        continue;
-      }
-      switch (submission.extraButton) {
-        case _stop:
-          active!.cancel();
-          approved = await _settle(active);
-          wait = null;
-        case _again:
-          wait = current.waitForLoginLinkApproval();
-        case _resend:
-          active?.cancel();
-          // A cancelled wait can still return a state, when its link was approved just before: the flow has moved on.
-          approved = active == null ? null : await _settle(active);
-          if (approved == null) {
-            final sent = await screen
-                .run(() => current!.input(AuthflowInput({"resend": true})));
-            if (sent is AuthflowLoginLinkState) {
-              current = sent;
-            }
-            wait = current.waitForLoginLinkApproval();
+    try {
+      while (approved == null) {
+        final active = wait;
+        final submission = await screen.showFormUntil(
+          until: active?.future ?? Completer<void>().future,
+          message:
+              "A link was sent to ${current!.data.maskedClaimValue}. Open it to log in. "
+              "To approve it in this app instead, paste it here.",
+          fields: const [NativeAuthField.link],
+          buttonTitle: "Approve pasted link",
+          extraButtons: [active == null ? _again : _stop, _resend],
+        );
+        if (submission == null) {
+          // The wait ended: with the next state, or with an error.
+          try {
+            approved = await active!.future;
+          } on CancelException {
+            wait = null;
+          } catch (e) {
+            wait = null;
+            await screen.showMessage("$e");
           }
-        default:
-          // UC13: approve the pasted link in this app, and the pending wait goes on by itself.
-          await screen.run(() async {
-            final link = Uri.parse(submission.value);
-            await authflow.inspectLoginLink(link);
-            await authflow.approveLoginLink(link);
-          });
+          continue;
+        }
+        switch (submission.extraButton) {
+          case _stop:
+            active!.cancel();
+            approved = await _settle(screen, active);
+            wait = null;
+          case _again:
+            wait = current.waitForLoginLinkApproval();
+          case _resend:
+            active?.cancel();
+            // A cancelled wait can still return a state, when its link was approved just before: the flow has moved on.
+            approved = active == null ? null : await _settle(screen, active);
+            if (approved == null) {
+              final sent = await screen
+                  .run(() => current!.input(AuthflowInput({"resend": true})));
+              if (sent is AuthflowLoginLinkState) {
+                current = sent;
+              }
+              wait = current.waitForLoginLinkApproval();
+            }
+          default:
+            // UC13: approve the pasted link in this app, and the pending wait goes on by itself.
+            await screen.run(() async {
+              final link = Uri.parse(submission.value);
+              await authflow.inspectLoginLink(link);
+              await authflow.approveLoginLink(link);
+            });
+        }
       }
+    } finally {
+      // Leaving the page ends the flow, and the wait must not outlive it.
+      wait?.cancel();
     }
 
     final finished = approved;
@@ -143,12 +149,17 @@ class NativeAuthEmailLinkFlow implements NativeAuthFlow {
   }
 
   /// The state a stopped wait returned, or null when it was stopped before the check.
-  Future<AuthflowState?> _settle(AuthflowCancellable wait) async {
+  Future<AuthflowState?> _settle(
+    NativeAuthScreen screen,
+    AuthflowCancellable wait,
+  ) async {
     try {
       return await wait.future;
     } on CancelException {
       return null;
-    } catch (_) {
+    } catch (e) {
+      // The wait failed before it was stopped: tell the user, then carry on as if it was stopped.
+      await screen.showMessage(describeNativeAuthError(e));
       return null;
     }
   }

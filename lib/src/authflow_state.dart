@@ -3,6 +3,7 @@ import 'authflow_data.dart';
 import 'authflow_decoder.dart';
 import 'authflow_enums.dart';
 import 'authflow_input.dart';
+import 'authflow_login_link.dart';
 import 'authflow_requests.dart';
 import 'authflow_serialization.dart';
 import 'authflow_state_context.dart';
@@ -95,6 +96,31 @@ final class AuthflowLoginLinkState extends AuthflowState {
     required super.internalContext,
     required this.data,
   });
+
+  /// Waits until the user opens the login link, then passes `{"check": true}` and returns the next state. It is the
+  /// spec's `waitForLoginLinkApproval()`.
+  ///
+  /// 1. It connects to the websocket of the link, then retrieves the state again, so an approval made before the
+  ///    connection opened is not missed.
+  /// 2. Until the link is approved, it waits for the server to say the state changed and retrieves it again.
+  /// 3. If the connection is lost, for example while the app is in the background, it starts again from 1.
+  /// 4. It passes `{"check": true}` and returns the result.
+  ///
+  /// The wait starts at once. Listen to `future` at once, and call `cancel` when the user leaves the screen. Call this
+  /// again to keep waiting after a failure, and `input` with `{"resend": true}` on this state to send the link again.
+  ///
+  /// The websocket sends no cookie and no DPoP proof, and uses none of the settings of the `Client` the app gave
+  /// `Authgear`: an app whose `Client` adds headers, a proxy or certificate pinning has them on every other request but
+  /// not on this connection. It carries no token.
+  AuthflowLoginLinkWait waitForApproval() {
+    final cancellation = AuthflowCancellation();
+    final future = waitForLoginLinkApproval(
+      this,
+      authflowLoginLinkEnvironment(),
+      cancellation,
+    );
+    return AuthflowLoginLinkWait(future, cancellation);
+  }
 }
 
 /// A flow that finished with a code. Pass it to the finish method of the flow.

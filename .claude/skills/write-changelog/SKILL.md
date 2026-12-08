@@ -31,7 +31,8 @@ Write for someone reading the file once, quickly, right before upgrading.
 - State only what changed. Do not list things that stayed the same.
 - Leave out how the work was done or verified, internal class names, and commit or PR history. No Linear refs: readers cannot open them.
 - A raised requirement: give the new and old value ("raised to X.Y.Z (from A.B.C)") and why apps must follow, with a link if the reason is an upstream issue.
-- A new native dependency: name it with its version.
+- A new native dependency: name it with its version only, not what it is for.
+- A new API made of many methods is one bullet with a nested list of its public methods (`Authgear.authflow`, `Authflow.login()`, …), not a bullet for each.
 - One bullet per line: never hard-wrap. Keep each bullet to a few sentences.
 
 ### What counts as breaking
@@ -42,6 +43,8 @@ A change is breaking when an app that builds and works today can fail to build, 
 - a changed default, or stricter validation of input that was accepted
 - a removed install method (such as dropping the podspec, so apps that build with CocoaPods can no longer use the plugin)
 - a removed native class apps could reference from their own Android or iOS code
+
+**An open enum may gain entries.** An `enum` documented as open, with an `unknown` entry that stands for any value the SDK does not know, may gain entries in a minor release, so a new entry on it goes under `### Added`. Its doc comment says that apps must keep a `default` branch. The same holds for a `class` documented as open, which may gain subclasses.
 
 **Raised minimum versions** (Flutter, Dart, Android `compileSdk`/AGP/Kotlin/JDK, iOS deployment target) can go under `### Changed` in a minor release when raising them is common practice, as when a dependency requires a newer `compileSdk` or Flutter's own tooling moves on. Give the new and old value and why apps must follow. Use `### Breaking` when the raise is unusual for the ecosystem, or when it ships with other breaking changes and apps need it to upgrade.
 

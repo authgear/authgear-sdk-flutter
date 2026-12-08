@@ -10,7 +10,7 @@
   - `Authflow.finishLogin()`, `finishSignup()`, `finishSignupLogin()`, `finishReauth()`, `finishPromote()`
   - `Authflow.restore()`
   - `AuthflowState.input()`, `batchInput()`, `refresh()`, `serialize()`
-  - `AuthflowLoginLinkState.waitForApproval()`, `AuthflowCancellable.cancel()`
+  - `AuthflowLoginLinkState.waitForLoginLinkApproval()`, `AuthflowCancellable.cancel()`
   - `AuthgearRuntimeException`, thrown for a mistake in the app's code
 
 ### Fixed

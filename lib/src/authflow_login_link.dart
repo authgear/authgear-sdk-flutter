@@ -88,7 +88,7 @@ class _Result<T> {
   _Result(this.value);
 }
 
-/// A wait that can be stopped, such as the wait for a login link to be approved. See `AuthflowLoginLinkState.waitForApproval`.
+/// A wait that can be stopped, such as the wait for a login link to be approved. See `AuthflowLoginLinkState.waitForLoginLinkApproval`.
 final class AuthflowCancellable {
   /// The state after the link was approved. It fails with `CancelException` when `cancel` stopped the wait, and with the
   /// error of the request or the connection otherwise. Listen to it at once: Dart reports an error that nobody listens to.
@@ -110,7 +110,7 @@ final class AuthflowCancellable {
 /// [cancellation] ends a pending open, receive, refresh or sleep with [CancelException], and the connection is closed. A
 /// cancel that comes before the check is sent ends it too. Once the check is sent the flow has moved on, so the next state
 /// is returned even if the wait is cancelled meanwhile.
-Future<AuthflowState> waitForLoginLinkApproval(
+Future<AuthflowState> awaitLoginLinkApproval(
   AuthflowLoginLinkState state,
   AuthflowLoginLinkEnvironment environment,
   AuthflowCancellation cancellation,

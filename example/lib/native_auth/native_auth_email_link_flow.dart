@@ -81,7 +81,7 @@ class NativeAuthEmailLinkFlow implements NativeAuthFlow {
       return null;
     }
 
-    AuthflowCancellable? wait = current.waitForApproval();
+    AuthflowCancellable? wait = current.waitForLoginLinkApproval();
     AuthflowState? approved;
     while (approved == null) {
       final active = wait;
@@ -112,7 +112,7 @@ class NativeAuthEmailLinkFlow implements NativeAuthFlow {
           approved = await _settle(active);
           wait = null;
         case _again:
-          wait = current.waitForApproval();
+          wait = current.waitForLoginLinkApproval();
         case _resend:
           active?.cancel();
           // A cancelled wait can still return a state, when its link was approved just before: the flow has moved on.
@@ -123,7 +123,7 @@ class NativeAuthEmailLinkFlow implements NativeAuthFlow {
             if (sent is AuthflowLoginLinkState) {
               current = sent;
             }
-            wait = current.waitForApproval();
+            wait = current.waitForLoginLinkApproval();
           }
         default:
           // UC13: approve the pasted link in this app, and the pending wait goes on by itself.

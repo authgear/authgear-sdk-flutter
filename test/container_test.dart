@@ -143,4 +143,30 @@ void main() {
       ]);
     });
   });
+
+  group('ReauthenticateOptions scopes', () {
+    const required = ["openid", "https://authgear.com/scopes/full-access"];
+
+    test('never requests offline_access or the device_sso scopes', () {
+      expect(ReauthenticateOptions.getScopes(null), required);
+      expect(
+        ReauthenticateOptions(
+                redirectURI: "http://host/path", isSsoEnabled: false)
+            .toRequest("clientID", "idTokenHint", CodeVerifier(Random.secure()))
+            .scope,
+        required,
+      );
+    });
+
+    test('merges additional scopes after the scopes required by the SDK', () {
+      expect(
+        ReauthenticateOptions.getScopes([
+          "https://api.example.com/read",
+          "openid",
+          "https://api.example.com/read",
+        ]),
+        [...required, "https://api.example.com/read"],
+      );
+    });
+  });
 }

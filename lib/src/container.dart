@@ -12,6 +12,8 @@ import 'exception.dart';
 import 'base64.dart';
 import 'id_token.dart';
 import 'experimental.dart';
+import 'authflow.dart';
+import 'authflow_delegate.dart';
 import 'native.dart' as native;
 import 'ui_implementation.dart'
     show UIImplementation, DeviceBrowserUIImplementation;
@@ -100,7 +102,7 @@ class AuthenticateOptions {
       clientID: clientID,
       redirectURI: redirectURI,
       responseType: ResponseType.code,
-      scope: _getAuthenticationScopes(
+      scope: getAuthenticationScopes(
         preAuthenticatedURLEnabled: preAuthenticatedURLEnabled ?? false,
         additionalScopes: scopes ?? defaultScopes,
       ),
@@ -123,7 +125,7 @@ class AuthenticateOptions {
 
 /// Returns the scopes to request. [additionalScopes] are merged after the scopes
 /// required by the SDK, so the scopes required by the SDK are always requested.
-List<String> _getAuthenticationScopes({
+List<String> getAuthenticationScopes({
   required bool preAuthenticatedURLEnabled,
   List<String>? additionalScopes,
 }) {
@@ -152,7 +154,7 @@ List<String>? getAnonymousScopes(List<String>? scopes) {
   if (scopes == null) {
     return null;
   }
-  return _getAuthenticationScopes(
+  return getAuthenticationScopes(
     preAuthenticatedURLEnabled: false,
     additionalScopes: scopes,
   );
@@ -181,6 +183,20 @@ class ReauthenticateOptions {
     this.authenticationFlowGroup,
   });
 
+  /// The scopes of a reauthentication. [additionalScopes] are merged after the scopes required by the SDK.
+  /// `offline_access` is not needed because we don't want a new refresh token to be generated.
+  /// device_sso and pre-authentictated-url is also not needed,
+  /// because no new session should be generated so the scopes are not important.
+  static List<String> getScopes(List<String>? additionalScopes) {
+    final scopes = ["openid", "https://authgear.com/scopes/full-access"];
+    for (final scope in additionalScopes ?? const <String>[]) {
+      if (!scopes.contains(scope)) {
+        scopes.add(scope);
+      }
+    }
+    return scopes;
+  }
+
   OIDCAuthenticationRequest toRequest(
     String clientID,
     String idTokenHint,
@@ -190,16 +206,15 @@ class ReauthenticateOptions {
       clientID: clientID,
       redirectURI: redirectURI,
       responseType: ResponseType.code,
-      // offline_access is not needed because we don't want a new refresh token to be generated
-      // device_sso and pre-authentictated-url is also not needed,
-      // because no new session should be generated so the scopes are not important.
-      scope: ["openid", "https://authgear.com/scopes/full-access"],
+      scope: ReauthenticateOptions.getScopes(null),
       isSsoEnabled: isSsoEnabled,
+      state: state,
       codeChallenge: verifier.codeChallenge,
       uiLocales: uiLocales,
       colorScheme: colorScheme,
       idTokenHint: idTokenHint,
-      maxAge: maxAge,
+      // As in the iOS and Android SDKs, no maxAge means 0, so the user must authenticate again.
+      maxAge: maxAge ?? 0,
       oauthProviderAlias: oauthProviderAlias,
       wechatRedirectURI: wechatRedirectURI,
       authenticationFlowGroup: authenticationFlowGroup,
@@ -287,6 +302,9 @@ class Authgear implements AuthgearHttpClientDelegate {
   late final APIClient _apiClient;
   late final AuthgearExperimental experimental;
 
+  /// Runs an Authentication Flow with your own UI instead of AuthUI.
+  late final Authflow authflow;
+
   SessionState _sessionStateRaw = SessionState.unknown;
   SessionState get sessionState => _sessionStateRaw;
   final StreamController<SessionStateChangeEvent>
@@ -356,6 +374,7 @@ class Authgear implements AuthgearHttpClientDelegate {
       dpopProvider: _dpopProvider,
     );
     experimental = AuthgearExperimental(this);
+    authflow = Authflow(_AuthgearAuthflowDelegate(this));
   }
 
   Future<void> configure({
@@ -394,10 +413,7 @@ class Authgear implements AuthgearHttpClientDelegate {
     OIDCAuthenticationRequest oidcRequest,
   ) async {
     final config = await _apiClient.fetchOIDCConfiguration();
-    final authenticationURL = Uri.parse(
-      config.authorizationEndpoint,
-    ).replace(queryParameters: oidcRequest.toQueryParameters());
-    return authenticationURL;
+    return oidcRequest.toURL(config.authorizationEndpoint);
   }
 
   Future<InternalAuthenticateRequest> internalCreateAuthenticateRequest(
@@ -580,9 +596,7 @@ class Authgear implements AuthgearHttpClientDelegate {
       wechatRedirectURI: wechatRedirectURI,
     );
     final config = await _apiClient.fetchOIDCConfiguration();
-    return Uri.parse(
-      config.authorizationEndpoint,
-    ).replace(queryParameters: oidcRequest.toQueryParameters());
+    return oidcRequest.toURL(config.authorizationEndpoint);
   }
 
   Future<void> openURL({required String url, String? wechatRedirectURI}) async {
@@ -1038,7 +1052,7 @@ class Authgear implements AuthgearHttpClientDelegate {
         BiometricRequest(
           clientID: clientID,
           jwt: jwt,
-          scope: _getAuthenticationScopes(
+          scope: getAuthenticationScopes(
             preAuthenticatedURLEnabled: preAuthenticatedURLEnabled,
             additionalScopes: scopes ?? _defaultScopes,
           ),
@@ -1075,9 +1089,54 @@ class Authgear implements AuthgearHttpClientDelegate {
     /// Scopes to request. See [authenticate]. Defaults to the `scopes` given to [configure].
     List<String>? scopes,
   }) async {
+    final loginHint = await _makeAnonymousPromotionLoginHint();
+    if (loginHint == null) {
+      throw Exception("anonymous kid not found");
+    }
+
+    final codeVerifier = CodeVerifier(_rng);
+    final oidcRequest = OIDCAuthenticationRequest(
+      clientID: clientID,
+      redirectURI: redirectURI,
+      responseType: ResponseType.code,
+      // device_sso and pre-authentictated-url is also not needed,
+      // because anonymous users are not allowed to perform SSO.
+      scope: getAuthenticationScopes(
+        preAuthenticatedURLEnabled: false,
+        additionalScopes: scopes ?? _defaultScopes,
+      ),
+      isSsoEnabled: isSsoEnabled,
+      codeChallenge: codeVerifier.codeChallenge,
+      prompt: [PromptOption.login],
+      loginHint: loginHint,
+      uiLocales: uiLocales,
+      colorScheme: colorScheme,
+      wechatRedirectURI: wechatRedirectURI,
+      resource: resource ?? _defaultResource,
+    );
+    final config = await _apiClient.fetchOIDCConfiguration();
+    final authenticationURL = oidcRequest.toURL(config.authorizationEndpoint);
+
+    final resultURL = await _uiImplementation.openAuthorizationURL(
+      url: authenticationURL.toString(),
+      redirectURI: redirectURI,
+      shareCookiesWithDeviceBrowser: isSsoEnabled,
+    );
+    final userInfo = await internalFinishAuthentication(
+      url: Uri.parse(resultURL),
+      redirectURI: redirectURI,
+      codeVerifier: codeVerifier,
+    );
+    await _disableAnonymous();
+    await disableBiometric();
+    return userInfo;
+  }
+
+  /// Returns null when this device has no anonymous user.
+  Future<String?> _makeAnonymousPromotionLoginHint() async {
     final kid = await _storage.getAnonymousKeyID(name);
     if (kid == null) {
-      throw Exception("anonymous kid not found");
+      return null;
     }
     final challengeResponse = await _apiClient.getChallenge(
       "anonymous_request",
@@ -1093,48 +1152,9 @@ class Authgear implements AuthgearHttpClientDelegate {
       kid: kid,
       payload: payload,
     );
-    final loginHint = Uri.parse(
+    return Uri.parse(
       "https://authgear.com/login_hint",
     ).replace(queryParameters: {"type": "anonymous", "jwt": jwt}).toString();
-
-    final codeVerifier = CodeVerifier(_rng);
-    final oidcRequest = OIDCAuthenticationRequest(
-      clientID: clientID,
-      redirectURI: redirectURI,
-      responseType: ResponseType.code,
-      // device_sso and pre-authentictated-url is also not needed,
-      // because anonymous users are not allowed to perform SSO.
-      scope: _getAuthenticationScopes(
-        preAuthenticatedURLEnabled: false,
-        additionalScopes: scopes ?? _defaultScopes,
-      ),
-      isSsoEnabled: isSsoEnabled,
-      codeChallenge: codeVerifier.codeChallenge,
-      prompt: [PromptOption.login],
-      loginHint: loginHint,
-      uiLocales: uiLocales,
-      colorScheme: colorScheme,
-      wechatRedirectURI: wechatRedirectURI,
-      resource: resource ?? _defaultResource,
-    );
-    final config = await _apiClient.fetchOIDCConfiguration();
-    final authenticationURL = Uri.parse(
-      config.authorizationEndpoint,
-    ).replace(queryParameters: oidcRequest.toQueryParameters());
-
-    final resultURL = await _uiImplementation.openAuthorizationURL(
-      url: authenticationURL.toString(),
-      redirectURI: redirectURI,
-      shareCookiesWithDeviceBrowser: isSsoEnabled,
-    );
-    final userInfo = await internalFinishAuthentication(
-      url: Uri.parse(resultURL),
-      redirectURI: redirectURI,
-      codeVerifier: codeVerifier,
-    );
-    await _disableAnonymous();
-    await disableBiometric();
-    return userInfo;
   }
 
   Future<UserInfo> authenticateAnonymously({
@@ -1354,12 +1374,28 @@ class Authgear implements AuthgearHttpClientDelegate {
       );
     }
 
+    return await _exchangeCodeForToken(
+      code: code,
+      redirectURI: redirectURI,
+      codeVerifier: codeVerifier.value,
+      xDeviceInfo: xDeviceInfo,
+      grantType: grantType,
+    );
+  }
+
+  Future<OIDCTokenResponse> _exchangeCodeForToken({
+    required String code,
+    String? redirectURI,
+    required String codeVerifier,
+    required String xDeviceInfo,
+    GrantType grantType = GrantType.authorizationCode,
+  }) async {
     final tokenRequest = OIDCTokenRequest(
       grantType: grantType,
       clientID: clientID,
       code: code,
       redirectURI: redirectURI,
-      codeVerifier: codeVerifier.value,
+      codeVerifier: codeVerifier,
       xDeviceInfo: xDeviceInfo,
     );
     final tokenResponse = await _apiClient.sendTokenRequest(tokenRequest);
@@ -1378,6 +1414,12 @@ class Authgear implements AuthgearHttpClientDelegate {
       codeVerifier: codeVerifier,
       xDeviceInfo: xDeviceInfo,
     );
+    return await _finishAuthenticationWithTokenResponse(tokenResponse);
+  }
+
+  Future<UserInfo> _finishAuthenticationWithTokenResponse(
+    OIDCTokenResponse tokenResponse,
+  ) async {
     await _persistTokenResponse(
       tokenResponse,
       SessionStateChangeReason.authenticated,
@@ -1414,6 +1456,12 @@ class Authgear implements AuthgearHttpClientDelegate {
       codeVerifier: codeVerifier,
       xDeviceInfo: xDeviceInfo,
     );
+    return await _finishReauthenticationWithTokenResponse(tokenResponse);
+  }
+
+  Future<UserInfo> _finishReauthenticationWithTokenResponse(
+    OIDCTokenResponse tokenResponse,
+  ) async {
     final idToken = tokenResponse.idToken;
     if (idToken != null) {
       _idToken = idToken;
@@ -1497,5 +1545,86 @@ class Authgear implements AuthgearHttpClientDelegate {
       await _handleInvalidGrantException(e);
       rethrow;
     }
+  }
+}
+
+/// What `Authflow` uses of [Authgear]. It is a private class, so these members are not part of the API of [Authgear].
+class _AuthgearAuthflowDelegate implements AuthflowDelegate {
+  final Authgear _authgear;
+
+  _AuthgearAuthflowDelegate(this._authgear);
+
+  @override
+  String get name => _authgear.name;
+
+  @override
+  String get clientID => _authgear.clientID;
+
+  @override
+  bool get preAuthenticatedURLEnabled => _authgear.preAuthenticatedURLEnabled;
+
+  @override
+  String? get idTokenHint => _authgear._idToken;
+
+  @override
+  Future<String?> internalMakeAnonymousPromotionLoginHint() =>
+      _authgear._makeAnonymousPromotionLoginHint();
+
+  @override
+  Future<void> internalDisableAnonymous() => _authgear._disableAnonymous();
+
+  @override
+  String? get internalDefaultResource => _authgear._defaultResource;
+
+  @override
+  List<String>? get internalDefaultScopes => _authgear._defaultScopes;
+
+  @override
+  CodeVerifier internalNewCodeVerifier() => CodeVerifier(_rng);
+
+  @override
+  Future<String?> internalComputeDPoPJKT() =>
+      _authgear._dpopProvider.computeJKT();
+
+  @override
+  Future<PushedAuthorizationResponse> internalPushedAuthorizationRequest(
+    Map<String, String> body,
+  ) {
+    return _authgear._apiClient.pushedAuthorizationRequest(body);
+  }
+
+  @override
+  Future<String> internalAuthflowRequest(String path, String body) {
+    return _authgear._apiClient.authflowRequest(path, body);
+  }
+
+  @override
+  Future<UserInfo> internalExchangeAuthflowCode({
+    required String code,
+    required String codeVerifier,
+  }) async {
+    final xDeviceInfo = await _getXDeviceInfo();
+    final tokenResponse = await _authgear._exchangeCodeForToken(
+      code: code,
+      codeVerifier: codeVerifier,
+      xDeviceInfo: xDeviceInfo,
+    );
+    return await _authgear
+        ._finishAuthenticationWithTokenResponse(tokenResponse);
+  }
+
+  @override
+  Future<UserInfo> internalExchangeAuthflowCodeForReauthentication({
+    required String code,
+    required String codeVerifier,
+  }) async {
+    final xDeviceInfo = await _getXDeviceInfo();
+    final tokenResponse = await _authgear._exchangeCodeForToken(
+      code: code,
+      codeVerifier: codeVerifier,
+      xDeviceInfo: xDeviceInfo,
+    );
+    return await _authgear
+        ._finishReauthenticationWithTokenResponse(tokenResponse);
   }
 }

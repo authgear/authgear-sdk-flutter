@@ -641,6 +641,16 @@ class _MyAppState extends State<MyApp> {
                 SessionStateButton(
                   sessionState: _authgear.sessionState,
                   targetState: SessionState.authenticated,
+                  label: "Manage Passkeys",
+                  onPressed: _unconfigured || _loading
+                      ? null
+                      : () {
+                          _onPressOpenPasskeySettings(context);
+                        },
+                ),
+                SessionStateButton(
+                  sessionState: _authgear.sessionState,
+                  targetState: SessionState.authenticated,
                   label: "Change Password",
                   onPressed: _unconfigured || _loading
                       ? null
@@ -1088,6 +1098,27 @@ class _MyAppState extends State<MyApp> {
       );
     } catch (e) {
       onError(context, e);
+    } finally {
+      setState(() {
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _onPressOpenPasskeySettings(BuildContext context) async {
+    try {
+      setState(() {
+        _loading = true;
+      });
+      await _authgear.open(
+        page: SettingsPage.passkey,
+        colorScheme: _getColorScheme(context),
+        wechatRedirectURI: wechatRedirectURI,
+      );
+    } catch (e) {
+      if (context.mounted) {
+        onError(context, e);
+      }
     } finally {
       setState(() {
         _loading = false;

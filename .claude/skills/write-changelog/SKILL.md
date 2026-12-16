@@ -44,7 +44,7 @@ A change is breaking when an app that builds and works today can fail to build, 
 - a removed install method (such as dropping the podspec, so apps that build with CocoaPods can no longer use the plugin)
 - a removed native class apps could reference from their own Android or iOS code
 
-**An open enum may gain entries.** An `enum` documented as open, with an `unknown` entry that stands for any value the SDK does not know, may gain entries in a minor release, so a new entry on it goes under `### Added`. Its doc comment says that apps must keep a `default` branch. The same holds for a `class` documented as open, which may gain subclasses.
+**A new enum entry is not breaking.** It goes under `### Added`, although a `switch` that lists every value needs a new branch to compile: no existing code behaves differently, and the fix is one line. It is breaking only if existing code then behaves differently, such as the SDK returning the new value where it returned another known one. A value that arrived as `unknown` may arrive as the new entry; that is not breaking. The same holds for a new subclass of a `class` documented as open.
 
 **Raised minimum versions** (Flutter, Dart, Android `compileSdk`/AGP/Kotlin/JDK, iOS deployment target) can go under `### Changed` in a minor release when raising them is common practice, as when a dependency requires a newer `compileSdk` or Flutter's own tooling moves on. Give the new and old value and why apps must follow. Use `### Breaking` when the raise is unusual for the ecosystem, or when it ships with other breaking changes and apps need it to upgrade.
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `SettingsPage.passkey`: with `open()`, shows the page where the user lists, adds and removes their passkeys.
+
 ### Fixed
 
 - On Android, the WebView bridge of `WebKitWebViewUIImplementation` no longer drops its reply when the page's URL has a character such as `|` in its path, query or fragment. Before, the page waited for the reply forever.

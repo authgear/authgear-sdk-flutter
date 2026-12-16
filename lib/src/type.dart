@@ -32,6 +32,9 @@ enum AuthenticationPage { login, signup }
 
 enum SettingsPage {
   settings,
+
+  /// The page where the user lists, adds and removes their passkeys.
+  passkey,
   @Deprecated(
     "Use SettingsPage.settings to see a list of identities instead. "
     "To change an identity, use methods like changeEmail / changePhone.",
@@ -175,6 +178,8 @@ extension SettingsPageExtension on SettingsPage {
     switch (this) {
       case SettingsPage.settings:
         return "/settings";
+      case SettingsPage.passkey:
+        return "/settings/passkey";
       case SettingsPage.identity:
         return "/settings/identity";
     }

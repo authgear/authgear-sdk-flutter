@@ -113,4 +113,8 @@ void main() {
     expect(actual.customAttributes, {});
     expect(actual.raw, raw);
   });
+
+  test("SettingsPage.passkey.path", () {
+    expect(SettingsPage.passkey.path, "/settings/passkey");
+  });
 }

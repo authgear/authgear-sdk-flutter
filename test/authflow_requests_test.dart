@@ -5,7 +5,7 @@ import 'package:flutter_authgear/src/authflow_input.dart';
 import 'package:flutter_authgear/src/authflow_requests.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'authflow_test_support.dart';
+import 'test_authgear.dart';
 
 /// The form body as the http package writes it for a map: the key and the value of each entry, query encoded.
 String formBody(Map<String, String> body) => Uri(queryParameters: body).query;

@@ -44,18 +44,4 @@ AuthflowState decodeTestState(String body, [AuthflowStateContext? context]) {
   );
 }
 
-/// Reads a query or a form body as Go's url.ParseQuery does: a + is a space, then %XX is decoded.
-Map<String, String> serverParseQuery(String query) {
-  String unescape(String s) => Uri.decodeComponent(s.replaceAll("+", " "));
-  final result = <String, String>{};
-  for (final pair in query.split("&")) {
-    final i = pair.indexOf("=");
-    result.putIfAbsent(
-      unescape(pair.substring(0, i)),
-      () => unescape(pair.substring(i + 1)),
-    );
-  }
-  return result;
-}
-
 String jsonOf(Object? o) => jsonEncode(o);

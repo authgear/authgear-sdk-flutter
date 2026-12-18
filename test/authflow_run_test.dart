@@ -349,7 +349,7 @@ void main() {
               (k, v) => k == "x_platform" && currentPlatform() == null));
       expect(
         d.requests.single.$2,
-        '{"type":"login","name":"default","oauth":{"request_uri":"urn:ietf:params:oauth:request_uri:abc"}}',
+        '{"type":"login","name":"default","oauth":{"request_uri":"urn:ietf:params:oauth:request_uri:abc","client_id":"clientID"}}',
       );
       expect(s.internalContext.createdFlowType, AuthflowType.login);
       expect(s.internalContext.codeVerifier, d.verifier.value);

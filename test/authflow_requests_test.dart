@@ -169,9 +169,12 @@ void main() {
         authflowCreateBody(
           AuthflowType.login,
           "default",
-          requestUri: "urn:ietf:params:oauth:request_uri:abc",
+          oauth: (
+            requestUri: "urn:ietf:params:oauth:request_uri:abc",
+            clientID: "client id",
+          ),
         ),
-        '{"type":"login","name":"default","oauth":{"request_uri":"urn:ietf:params:oauth:request_uri:abc"}}',
+        '{"type":"login","name":"default","oauth":{"request_uri":"urn:ietf:params:oauth:request_uri:abc","client_id":"client id"}}',
       );
     });
 

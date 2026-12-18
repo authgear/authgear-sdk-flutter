@@ -84,13 +84,15 @@ List<String> authflowAuthorizationScopes(
 String authflowCreateBody(
   AuthflowType type,
   String name, {
-  String? requestUri,
+  ({String requestUri, String clientID})? oauth,
   String? urlQuery,
 }) {
   return jsonEncode({
     "type": type.value,
     "name": name,
-    if (requestUri != null) "oauth": {"request_uri": requestUri},
+    // The server rejects a request_uri pushed by a client other than client_id.
+    if (oauth != null)
+      "oauth": {"request_uri": oauth.requestUri, "client_id": oauth.clientID},
     if (urlQuery != null) "url_query": urlQuery,
   });
 }

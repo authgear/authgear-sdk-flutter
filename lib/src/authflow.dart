@@ -232,7 +232,7 @@ class Authflow {
     final text = await _delegate.internalAuthflowRequest(
       authflowCreatePath,
       authflowCreateBody(flowType, name ?? "default",
-          requestUri: par.requestUri),
+          oauth: (requestUri: par.requestUri, clientID: _delegate.clientID)),
     );
     return decodeAuthflowState(
       decodeAuthflowResult(text),

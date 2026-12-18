@@ -100,6 +100,7 @@ Follow [DEVELOPER.md](DEVELOPER.md) and `write-changelog`. The version lives in 
 - Android native code or Android-facing Dart: also build the Android example app.
 - iOS native code or iOS-facing Dart: also build the iOS example app.
 - `analyze` must report no warnings or errors; infos are allowed, but don't add new ones.
+- Gemfile changes: `make ruby-audit`.
 - Integration code changes: a test in the same diff that fails without the change.
 - Behavior that needs a device (biometrics, passkeys, browser redirect) can only be confirmed by running the example app; say whether you did. If a check can't run locally (no Xcode, Android SDK or Ruby bundle), say so instead of claiming it passed.
 - User-visible changes: `CHANGELOG.md` has an entry under `## Unreleased` written per `write-changelog`, under `### Breaking` if it can break an app that works today.

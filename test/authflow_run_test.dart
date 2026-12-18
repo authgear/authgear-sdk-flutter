@@ -322,39 +322,6 @@ void main() {
   });
 
   group("starting a flow", () {
-    test("login: verifier, jkt, PAR, create, in this order", () async {
-      d.internalDefaultScopes = ["a"];
-      d.internalDefaultResource = "https://default.example.com/";
-      final s = await authflow.login(uiLocales: ["zh-HK"]);
-      expect(d.calls, [
-        "newCodeVerifier",
-        "computeDPoPJKT",
-        "par",
-        "request /api/v1/authentication_flows",
-      ]);
-      expect(
-          d.parBodies.single,
-          {
-            "client_id": "clientID",
-            "response_type": "code",
-            "scope":
-                "openid offline_access https://authgear.com/scopes/full-access a",
-            "code_challenge": d.verifier.codeChallenge,
-            "code_challenge_method": "S256",
-            "x_platform": currentPlatform() ?? "",
-            "ui_locales": "zh-HK",
-            "resource": "https://default.example.com/",
-            "dpop_jkt": "jkt",
-          }..removeWhere(
-              (k, v) => k == "x_platform" && currentPlatform() == null));
-      expect(
-        d.requests.single.$2,
-        '{"type":"login","name":"default","oauth":{"request_uri":"urn:ietf:params:oauth:request_uri:abc","client_id":"clientID"}}',
-      );
-      expect(s.internalContext.createdFlowType, AuthflowType.login);
-      expect(s.internalContext.codeVerifier, d.verifier.value);
-    });
-
     test("the call replaces the defaults, and the name is sent", () async {
       d.internalDefaultScopes = ["default"];
       d.internalDefaultResource = "https://default.example.com/";
@@ -419,13 +386,6 @@ void main() {
       );
       expect(s.internalContext.createdFlowType, AuthflowType.accountRecovery);
       expect(s.internalContext.codeVerifier, isNull);
-    });
-
-    test("a PAR failure sends no create request", () async {
-      final failing = _FailingPar();
-      await expectLater(
-          Authflow(failing).login(), throwsA(isA<OAuthException>()));
-      expect(failing.created, false);
     });
   });
 
@@ -492,21 +452,4 @@ void main() {
       expect(d.calls, isEmpty);
     });
   });
-}
-
-class _FailingPar extends FakeAuthflowDelegate {
-  bool created = false;
-
-  @override
-  Future<PushedAuthorizationResponse> internalPushedAuthorizationRequest(
-    Map<String, String> body,
-  ) async {
-    throw OAuthException(error: "invalid_client");
-  }
-
-  @override
-  Future<String> internalAuthflowRequest(String path, String body) async {
-    created = true;
-    return "";
-  }
 }

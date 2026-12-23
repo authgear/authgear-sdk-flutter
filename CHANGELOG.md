@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- On Android, the plugin no longer applies the Kotlin Gradle Plugin, and relies on the built-in Kotlin support of Android Gradle Plugin 9 instead. Flutter 3.50 no longer warns that `flutter_authgear` applies the Kotlin Gradle Plugin, a setup future versions of Flutter will refuse to build.
+
 ### Fixed
 
 - On Android, the WebView bridge of `WebKitWebViewUIImplementation` no longer drops its reply when the page's URL has a character such as `|` in its path, query or fragment. Before, the page waited for the reply forever.

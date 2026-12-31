@@ -21,4 +21,12 @@ void main() {
     expect(actual.reason, expected.reason);
     expect(actual.message, expected.message);
   });
+
+  test("AuthgearRuntimeException", () {
+    const e = AuthgearRuntimeException("Call refreshIDToken() first.");
+    expect(e, isA<AuthgearException>());
+    expect(e.underlyingException, isNull);
+    expect(e.message, "Call refreshIDToken() first.");
+    expect("$e", "AuthgearRuntimeException: Call refreshIDToken() first.");
+  });
 }

@@ -116,6 +116,28 @@ void main() {
     });
   });
 
+  test(
+      "OIDCTokenRequest of the code of an Authentication Flow has no redirect_uri",
+      () {
+    // oidc.md, Code from an Authentication Flow.
+    final r = OIDCTokenRequest(
+      grantType: GrantType.authorizationCode,
+      clientID: "clientID",
+      code: "code",
+      redirectURI: null,
+      codeVerifier: "codeVerifier",
+      xDeviceInfo: "xDeviceInfo",
+    );
+
+    expect(r.toQueryParameters(), {
+      "grant_type": "authorization_code",
+      "client_id": "clientID",
+      "code": "code",
+      "code_verifier": "codeVerifier",
+      "x_device_info": "xDeviceInfo",
+    });
+  });
+
   test("OIDCTokenResponse", () {
     const jsonStr =
         '{"token_type": "bearer", "refresh_token": "refreshToken", "access_token": "accessToken", "expires_in": 300}';

@@ -65,3 +65,8 @@ sdk-flutter-analyze:
 .PHONY: sdk-dart-format
 sdk-dart-format:
 	dart format --set-exit-if-changed lib
+
+# bundler-audit is not in the Gemfile; gem exec runs it without installing the bundle.
+.PHONY: ruby-audit
+ruby-audit:
+	gem exec bundler-audit check --update

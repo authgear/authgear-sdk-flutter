@@ -57,7 +57,8 @@ class OIDCAuthenticationRequest {
     this.resource,
   });
 
-  Map<String, String> toQueryParameters() {
+  /// [platform] overrides the x_platform detected from the running platform.
+  Map<String, String> toQueryParameters({String? platform}) {
     final q = {
       "response_type": responseType.value,
       "client_id": clientID,
@@ -69,11 +70,9 @@ class OIDCAuthenticationRequest {
       q["scope"] = scope.join(" ");
     }
 
-    if (Platform.isIOS) {
-      q["x_platform"] = "ios";
-    }
-    if (Platform.isAndroid) {
-      q["x_platform"] = "android";
+    final xPlatform = platform ?? currentPlatform();
+    if (xPlatform != null) {
+      q["x_platform"] = xPlatform;
     }
 
     final codeChallenge = this.codeChallenge;
@@ -180,6 +179,23 @@ class OIDCAuthenticationRequest {
 
     return q;
   }
+
+  /// The authorization URL of this request at [authorizationEndpoint].
+  Uri toURL(String authorizationEndpoint, {String? platform}) {
+    return Uri.parse(
+      authorizationEndpoint,
+    ).replace(queryParameters: toQueryParameters(platform: platform));
+  }
+}
+
+String? currentPlatform() {
+  if (Platform.isIOS) {
+    return "ios";
+  }
+  if (Platform.isAndroid) {
+    return "android";
+  }
+  return null;
 }
 
 class OIDCTokenRequest {
@@ -299,6 +315,15 @@ class OIDCTokenRequest {
 
     return q;
   }
+}
+
+class PushedAuthorizationResponse {
+  final String requestUri;
+  final int expiresIn;
+
+  PushedAuthorizationResponse.fromJSON(dynamic json)
+      : requestUri = json["request_uri"],
+        expiresIn = json["expires_in"].toInt();
 }
 
 class OIDCTokenResponse {
@@ -518,6 +543,52 @@ class APIClient {
       body: jsonEncode({"purpose": purpose}),
     );
     return _decodeAPIResponseJSON(httpResponse, ChallengeResponse.fromJSON);
+  }
+
+  Future<PushedAuthorizationResponse> pushedAuthorizationRequest(
+    Map<String, String> body,
+  ) async {
+    final url = await _buildApiUrl("/oauth2/par");
+    final httpResponse = await _post(_plainHttpClient, url, body: body);
+    _throwIfNotAnErrorObject(httpResponse);
+    return _decodeOIDCResponseJSON(
+      httpResponse,
+      PushedAuthorizationResponse.fromJSON,
+    );
+  }
+
+  /// POSTs [body], a JSON string, to [path] of the Authentication Flow API, and returns the response body.
+  Future<String> authflowRequest(String path, String body) async {
+    final url = await _buildApiUrl(path);
+    final httpResponse = await _post(
+      _plainHttpClient,
+      url,
+      headers: {"content-type": "application/json; charset=UTF-8"},
+      body: body,
+    );
+    _throwIfNotAnErrorObject(httpResponse);
+    _decodeAPIResponse(httpResponse);
+    return utf8.decode(httpResponse.bodyBytes);
+  }
+
+  /// An older server answers an unknown path with a body that is not JSON, which the decoders below cannot read.
+  void _throwIfNotAnErrorObject(Response resp) {
+    if (resp.statusCode < 400) {
+      return;
+    }
+    Object? json;
+    try {
+      json = jsonDecode(utf8.decode(resp.bodyBytes));
+    } on FormatException {
+      json = null;
+    }
+    if (json is! Map) {
+      throw AuthgearException(
+        Exception(
+          "unexpected response from the server: HTTP ${resp.statusCode}",
+        ),
+      );
+    }
   }
 
   Future<void> sendWechatAuthCallback({

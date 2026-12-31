@@ -6,6 +6,18 @@ class AuthgearException implements Exception {
   const AuthgearException(this.underlyingException);
 }
 
+/// A mistake in the app's code, such as a value a method cannot accept or a method called on the wrong state.
+///
+/// The message says what is wrong and how to fix it. Fix the code; do not catch this.
+class AuthgearRuntimeException extends AuthgearException {
+  final String message;
+
+  const AuthgearRuntimeException(this.message) : super(null);
+
+  @override
+  String toString() => "AuthgearRuntimeException: $message";
+}
+
 class OAuthException extends AuthgearException {
   final String error;
   final String? errorDescription;
